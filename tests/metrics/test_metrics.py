@@ -182,22 +182,6 @@ def test_winsorize_grouped(outlier_data: pd.DataFrame) -> None:
     assert len(result_df) == outlier_data["region"].nunique()
 
 
-def test_winsorize_skill_single(outlier_data: pd.DataFrame) -> None:
-    """Winsorize threads through the skill-score path."""
-    outlier_data["pred_alt"] = outlier_data["pred"]
-    outlier_data["pred_ref"] = outlier_data["obs"] + 1.0
-    metric = Metric.ROOT_MEAN_SQUARED_ERROR
-    score = metric.eval_skill(
-        outlier_data,
-        "obs",
-        "pred_alt",
-        "pred_ref",
-        "weights",
-        winsorize=(0.0, 0.95),
-    )
-    assert isinstance(score, float)
-
-
 @pytest.mark.parametrize("winsorize", [(-0.1, 0.95), (0.5, 0.4), (0.0, 1.1)])
 def test_winsorize_invalid_quantiles(
     sample_data: pd.DataFrame, winsorize: tuple[float, float]

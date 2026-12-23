@@ -85,7 +85,6 @@ class Metric(StrEnum):
         pred_ref: str,
         weights: str,
         groupby: list[str] | None = None,
-        winsorize: tuple[float, float] | None = None,
     ) -> float | pd.DataFrame:
         """
         Calculate skill score by comparing pred_alt performance against pred_ref.
@@ -104,18 +103,12 @@ class Metric(StrEnum):
             Column name for sample weights
         groupby : list[str], optional
             Column names to group by for grouped calculations
-        winsorize : tuple[float, float], optional
-            Quantiles for clipping per-observation error contributions; see
-            :meth:`eval`. None uses the standard metric
 
         Returns
         -------
         Union[float, pd.DataFrame]
             Single skill score if no groupby, DataFrame with grouped skill scores if groupby specified
         """
-        if winsorize is not None:
-            self._validate_winsorize(winsorize)
-
         if groupby is not None:
             ref_scores = self._eval_grouped(
                 data=data,
@@ -123,7 +116,6 @@ class Metric(StrEnum):
                 pred=pred_ref,
                 weights=weights,
                 groupby=groupby,
-                winsorize=winsorize,
             )
             alt_scores = self._eval_grouped(
                 data=data,
@@ -131,7 +123,6 @@ class Metric(StrEnum):
                 pred=pred_alt,
                 weights=weights,
                 groupby=groupby,
-                winsorize=winsorize,
             )
 
             ref_score_col = self._get_metric_column_name(pred_ref)
@@ -155,12 +146,8 @@ class Metric(StrEnum):
 
             return grouped_results
 
-        ref_score = self._eval_single(
-            data, obs, pred_ref, weights, winsorize=winsorize
-        ).iloc[0]
-        alt_score = self._eval_single(
-            data, obs, pred_alt, weights, winsorize=winsorize
-        ).iloc[0]
+        ref_score = self._eval_single(data, obs, pred_ref, weights).iloc[0]
+        alt_score = self._eval_single(data, obs, pred_alt, weights).iloc[0]
 
         if ref_score == 0:
             raise ZeroDivisionError(
