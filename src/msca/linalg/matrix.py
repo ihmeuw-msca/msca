@@ -125,8 +125,8 @@ class NumpyMatrix(np.ndarray, Matrix):
         if method == "":
             result = np.linalg.solve(self, x, **kwargs)
         elif method == "cg":
-            result, info = sp.linalg.cg(self, x, **kwargs)
-            if info > 0:
+            result, info = sp.sparse.linalg.cg(self, x, **kwargs)
+            if info != 0:
                 raise RuntimeError(
                     f"CG convergence not achieved. with {info=:}"
                 )
@@ -190,7 +190,7 @@ class CSRMatrix(sp.sparse.csr_matrix, Matrix):
             result = sp.sparse.linalg.spsolve(self, x, **kwargs)
         elif method == "cg":
             result, info = sp.sparse.linalg.cg(self, x, **kwargs)
-            if info > 0:
+            if info != 0:
                 raise RuntimeError(
                     f"CG convergence not achieved. with {info=:}"
                 )
@@ -254,7 +254,7 @@ class CSCMatrix(sp.sparse.csc_matrix, Matrix):
             result = sp.sparse.linalg.spsolve(self, x, **kwargs)
         elif method == "cg":
             result, info = sp.sparse.linalg.cg(self, x, **kwargs)
-            if info > 0:
+            if info != 0:
                 raise RuntimeError(
                     f"CG convergence not achieved. with {info=:}"
                 )
