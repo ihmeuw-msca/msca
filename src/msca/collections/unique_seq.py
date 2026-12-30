@@ -183,7 +183,8 @@ class UniqueSeq(abc.Sequence[T]):
     def __get_pydantic_core_schema__(
         cls, source: typing.Any, handler: pydantic.GetCoreSchemaHandler
     ) -> core_schema.CoreSchema:
-        item_schema, iterable_type = core_schema.any_schema(), abc.Iterable
+        item_schema = core_schema.any_schema()
+        iterable_type = abc.Iterable[typing.Any]
         if args := typing.get_args(source):
             item_schema = handler.generate_schema(args[0])
             iterable_type = abc.Iterable[args[0]]

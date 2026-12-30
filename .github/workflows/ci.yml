@@ -47,3 +47,20 @@ jobs:
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
         slug: ihmeuw-msca/msca
+
+  test-oldest:
+    # the oldest supported versions of the dependencies in pyproject.toml
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.11"
+    - name: Install the oldest dependencies
+      run: |
+        python -m pip install uv
+        uv pip install --system --resolution lowest-direct -e .
+        uv pip install --system pytest
+    - name: Test with pytest
+      run: pytest tests -W error

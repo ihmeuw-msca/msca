@@ -9,20 +9,27 @@ class Metric(StrEnum):
     """
     A metric enum that can be instantiated with string names and supports both error and skill calculations.
 
+    Weights are required; use a column of ones for unweighted metrics. Skill
+    is ``1 - score / reference score``. Weighted ``median_absolute_error`` can
+    differ between scikit-learn versions before and from 1.8.
+
     Examples
     --------
-    >>> # Simple error metric calculation
+    >>> import pandas as pd
+    >>> from msca.metrics import Metric
+    >>> df = pd.DataFrame(
+    ...     {
+    ...         "obs": [1.0, 2.0, 3.0, 4.0],
+    ...         "pred": [1.0, 3.0, 3.0, 2.0],
+    ...         "pred_ref": [3.0, 4.0, 5.0, 2.0],
+    ...         "weights": [1.0, 1.0, 1.0, 1.0],
+    ...     }
+    ... )
     >>> metric = Metric("mean_absolute_error")
-    >>> score = metric.eval(df, "obs", "pred", "weights")
-    >>> # Grouped error calculation
-    >>> grouped_scores = metric.eval(
-    ...     df, "obs", "pred", "weights", groupby=["region"]
-    ... )
-    >>>
-    >>> # Skill calculation
-    >>> skill_score = metric.eval_skill(
-    ...     df, "obs", "pred_alt", "pred_ref", "weights"
-    ... )
+    >>> float(metric.eval(df, "obs", "pred", "weights"))
+    0.75
+    >>> float(metric.eval_skill(df, "obs", "pred", "pred_ref", "weights"))
+    0.625
     """
 
     MEAN_ABSOLUTE_ERROR = auto()
@@ -252,7 +259,7 @@ class Metric(StrEnum):
 
         df = data.copy()
         grouped_results = (
-            df.groupby(groupby)
+            df.groupby(groupby)[[obs, pred, weights]]
             .apply(
                 self._eval_single,
                 obs,

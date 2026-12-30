@@ -11,3 +11,9 @@ msca.optim.solver
    :members:
    :undoc-members:
    :show-inheritance:
+
+
+.. automodule:: msca.optim.solver.ntcgsolver
+   :members:
+   :undoc-members:
+   :show-inheritance:

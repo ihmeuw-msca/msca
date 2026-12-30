@@ -5,6 +5,45 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-30
+
+### Added
+
+- `asmatrix` accepts scipy sparse arrays: a `csc_array` is converted to
+  `CSCMatrix` and a `csr_array` to `CSRMatrix`.
+- `msca.__version__`.
+- Shorter imports: `Matrix`, `NumpyMatrix`, `CSRMatrix`, `CSCMatrix` and
+  `asmatrix` from `msca.linalg`, `build_integration_weights` from
+  `msca.integrate`, and `IPSolver`, `NTCGSolver` and `NTSolver` from
+  `msca.optim`. The longer import paths still work.
+- Documentation: a quick start page, API pages for `msca.integrate`,
+  `msca.metrics`, `msca.optim.line_search` and `msca.optim.precon`,
+  `NTCGSolver` on the solver page, and a README with an overview and an
+  example.
+
+### Changed
+
+- The documentation site uses the Catppuccin color scheme (Latte in light
+  mode, Macchiato in dark mode), for all versions.
+- Minimum versions of the dependencies are declared: numpy 2.0, scipy 1.14,
+  pandas 2.2.2, pydantic 2.6 and scikit-learn 1.5. They are tested in CI.
+
+### Fixed
+
+- `NumpyMatrix` methods `ravel`, `flatten`, `reshape`, `diagonal`, `take`,
+  `compress` and `repeat`, and numpy functions such as `np.dot` and
+  `np.ravel`, returned a `NumpyMatrix` that was not two dimensional. They now
+  return a plain numpy array unless the result is two dimensional.
+- `CSRMatrix` and `CSCMatrix` raise `ValueError` for a sparse array that is
+  not two dimensional.
+- A model field of type `UniqueSeq` without an item type failed to build
+  with older versions of pydantic, such as 2.9.
+- Grouped metrics in `Metric.eval` and `Metric.eval_skill` raised a
+  `DeprecationWarning` with pandas 2.2.
+- `IPSolver.minimize` raised `AttributeError` when the hessian was dense and
+  the constraint matrix sparse, or the reverse. The two can now be dense or
+  sparse independently; a mixed pair is solved as a dense system.
+
 ## [0.6.0] - 2026-12-30
 
 ### Added
@@ -96,6 +135,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `msca.modeling.effective_sample_size` for the effective sample size of
   cause-specific death rates (#27).
 
+[0.6.1]: https://github.com/ihmeuw-msca/msca/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/ihmeuw-msca/msca/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/ihmeuw-msca/msca/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/ihmeuw-msca/msca/compare/v0.5.0...v0.5.1

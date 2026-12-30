@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "msca"
-version = "0.6.0"
+version = "0.6.1"
 description = "Mathematical sciences and computational algorithms"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,16 +22,18 @@ classifiers = [
     "Natural Language :: English",
 ]
 dependencies = [
-    "numpy",
-    "scipy",
-    "pydantic",
-    "scikit-learn",
-    "pandas",
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "pydantic>=2.6",
+    "scikit-learn>=1.5",
+    "pandas>=2.2.2",
 ]
 
 [project.optional-dependencies]
 test = ["pytest", "pytest-cov"]
-docs = ["sphinx", "sphinx-autodoc-typehints", "furo"]
+docs = ["sphinx", "sphinx-autodoc-typehints", "furo", "catppuccin[pygments]"]
 
 [project.urls]
 github = "https://github.com/ihmeuw-msca/msca"
+documentation = "https://ihmeuw-msca.github.io/msca"
+changelog = "https://github.com/ihmeuw-msca/msca/blob/main/CHANGELOG.md"

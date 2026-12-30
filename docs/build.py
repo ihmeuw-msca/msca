@@ -1,9 +1,9 @@
 """Build the documentation site, with one copy of the pages per version.
 
 The versions are the latest patch release of every minor series, taken from
-the git tags. Each one is checked out and built with the ``conf.py`` and
-``_templates`` of the commit this script starts from. Run it from the
-``docs`` folder with a clean working tree.
+the git tags. Each one is checked out and built with the ``conf.py``,
+``_templates`` and ``_static`` of the commit this script starts from. Run it
+from the ``docs`` folder with a clean working tree.
 
 """
 
@@ -47,7 +47,7 @@ def build_doc(version: str, start: str) -> None:
     print(f"Build {version}", flush=True)
     run(f"git checkout --quiet v{version}")
     try:
-        run(f"git checkout {start} -- conf.py _templates")
+        run(f"git checkout {start} -- conf.py _templates _static")
         run("make html")
         run(f"mv _build/html pages/{version}")
         run("rm -rf _build")
@@ -67,8 +67,8 @@ if __name__ == "__main__":
     if get_output("git status --porcelain --untracked-files=no"):
         raise SystemExit("The working tree has changes, commit or stash them.")
 
-    # the branch, or the commit when on a tag, to take conf.py and
-    # _templates from and to return to after each build
+    # the branch, or the commit when on a tag, to take conf.py, _templates
+    # and _static from and to return to after each build
     start = get_output("git symbolic-ref --quiet --short HEAD || true")
     start = start or get_output("git rev-parse HEAD")
 
