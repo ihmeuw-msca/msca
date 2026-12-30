@@ -89,10 +89,26 @@ class Matrix(ABC):
 
 class NumpyMatrix(np.ndarray, Matrix):
     def __new__(cls, *args, **kwargs):
-        return np.asarray(*args, **kwargs).view(cls)
+        data = np.asarray(*args, **kwargs)
+        if data.ndim != 2:
+            raise ValueError("Matrix must be two dimensional.")
+        return data.view(cls)
 
     def __init__(self, *args, **kwargs):
         super(Matrix, self).__init__()
+
+    def __array_wrap__(self, array, context=None, return_scalar=False):
+        # non-2D results are plain arrays, not matrices
+        if array.ndim != 2:
+            array = np.asarray(array)
+            return array[()] if return_scalar else array
+        return np.asarray(array).view(type(self))
+
+    def __getitem__(self, key):
+        result = super().__getitem__(key)
+        if isinstance(result, np.ndarray) and result.ndim != 2:
+            return np.asarray(result)
+        return result
 
     def dot(self, x: ArrayLike) -> NDArray | Matrix:
         """Dot product operator for the matrix.

@@ -2,7 +2,12 @@ import numpy as np
 import pytest
 from scipy.sparse import csc_matrix, csr_matrix
 
-from msca.linalg.matrix import Matrix, asmatrix, matrix_classes
+from msca.linalg.matrix import (
+    Matrix,
+    NumpyMatrix,
+    asmatrix,
+    matrix_classes,
+)
 
 
 @pytest.fixture
@@ -82,3 +87,58 @@ def test_to_numpy(mat, matrix_class):
 def test_asmatrix(mat):
     mat = asmatrix(mat)
     assert isinstance(mat, Matrix)
+
+
+@pytest.mark.parametrize("data", [np.ones(2), np.ones((2, 2, 2)), 1.0])
+def test_numpy_matrix_not_two_dimensional(data):
+    with pytest.raises(ValueError, match="two dimensional"):
+        NumpyMatrix(data)
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        lambda mat: mat @ np.ones(2),
+        lambda mat: np.ones(2) @ mat,
+        lambda mat: mat.T @ np.ones(2),
+        lambda mat: mat.sum(axis=0),
+        lambda mat: mat.mean(axis=1),
+        lambda mat: mat[0],
+        lambda mat: mat[:, 0],
+        lambda mat: mat[None],
+    ],
+)
+def test_numpy_matrix_non_matrix_result(mat, operation):
+    """Results that are not two dimensional are plain numpy arrays."""
+    result = operation(NumpyMatrix(mat))
+    assert type(result) is np.ndarray
+    assert result.ndim != 2
+    assert np.allclose(result, operation(mat))
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [lambda mat: mat.sum(), lambda mat: mat[0, 0]],
+)
+def test_numpy_matrix_scalar_result(mat, operation):
+    result = operation(NumpyMatrix(mat))
+    assert isinstance(result, np.floating)
+    assert result == operation(mat)
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        lambda mat: mat @ np.ones((2, 2)),
+        lambda mat: mat * 2.0,
+        lambda mat: mat + mat,
+        lambda mat: mat.T,
+        lambda mat: mat[:1],
+        lambda mat: mat.sum(axis=0, keepdims=True),
+    ],
+)
+def test_numpy_matrix_matrix_result(mat, operation):
+    """Results that are two dimensional stay as matrices."""
+    result = operation(NumpyMatrix(mat))
+    assert isinstance(result, NumpyMatrix)
+    assert np.allclose(result.to_numpy(), operation(mat))
