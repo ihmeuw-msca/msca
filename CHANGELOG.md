@@ -9,19 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Support for Python 3.13 and 3.14.
 - Version menu in the sidebar of the documentation site.
 - `docs` workflow that can be started by hand to rebuild the documentation
   site without a release.
 
 ### Changed
 
+- `msca` is now a pure Python package, released as one wheel for all
+  platforms plus the source distribution. Installing no longer needs a C
+  compiler on any platform.
+- `build_integration_weights` builds its indices with numpy instead of a
+  Cython extension; the results are unchanged.
 - The documentation site builds the latest patch release of every minor
   series found in the git tags; `docs/meta.toml` is removed.
+- CI checks the code with ruff and runs the tests on Python 3.11 to 3.14
+  with warnings as errors.
 
 ### Removed
 
-- Wheels for Intel macOS (x86_64) are no longer built; installing on an
-  Intel Mac builds from the source distribution and needs a C compiler.
+- The Cython extension `msca.integrate.cython_utils` and its build files
+  (`setup.py`, `MANIFEST.in`).
 
 ## [0.5.2] - 2026-12-29
 

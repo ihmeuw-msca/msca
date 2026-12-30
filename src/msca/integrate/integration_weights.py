@@ -3,8 +3,6 @@ from typing import Literal
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from msca.integrate.cython_utils import build_indices_midpoint
-
 
 def build_integration_weights(
     lb: ArrayLike,
@@ -123,10 +121,14 @@ def _build_integration_weights_midpoint(
     nonempty = ~is_empty
     cell_ui[is_empty] = cell_li[is_empty]
 
+    # one entry per overlapped cell, interval by interval
     ncells = cell_ui - cell_li
     offsets = np.hstack([0, np.cumsum(ncells)])
-    row_index, col_index = build_indices_midpoint(
-        cell_li, cell_ui, int(offsets[-1])
+    row_index = np.repeat(np.arange(lb.size, dtype=np.int64), ncells)
+    col_index = (
+        np.arange(offsets[-1], dtype=np.int64)
+        - np.repeat(offsets[:-1], ncells)
+        + np.repeat(cell_li, ncells)
     )
 
     cell_widths = np.diff(grid_points)
