@@ -16,6 +16,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `UniqueSeq` is reworked and is no longer a subclass of `tuple`:
+  - it supports the set operators `|`, `&`, `-` and `^`, which keep the
+    order of the items and need a `UniqueSeq` on both sides; `a | [4]` now
+    raises `TypeError` and the `union` method is removed;
+  - an instance is equal only to another `UniqueSeq` with the same items in
+    the same order, never to a tuple;
+  - the ordering operators `<`, `<=`, `>` and `>=` are removed and raise
+    `TypeError`;
+  - indexing with a slice returns a `UniqueSeq`, and `str` gives the same
+    text as `repr`;
+  - as a pydantic field, the items of a `UniqueSeq` instance are validated.
 - `msca` is now a pure Python package, released as one wheel for all
   platforms plus the source distribution. Installing no longer needs a C
   compiler on any platform.
