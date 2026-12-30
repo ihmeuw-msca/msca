@@ -1,3 +1,7 @@
+import copy
+import pickle
+from collections.abc import Hashable, Sequence
+
 import pytest
 from pydantic import BaseModel, ValidationError
 
@@ -21,68 +25,159 @@ def test_new_failure(x) -> None:
         _ = UniqueSeq(x)
 
 
-# We block the concate operation from tuple. Since UniqueSeq need to keep
-# uniqueness, if we implement concate operation with other iterable, we cannot
-# gauranttee the length of the result equal the the sum of the length of the two
-# iterables, and it can cause confusion and make the behavior unpredictable.
+# Items keep the order of their first appearance.
+def test_new_keeps_first_appearance() -> None:
+    assert list(UniqueSeq([3, 1, 3, 2, 1])) == [3, 1, 2]
+    assert list(UniqueSeq()) == []
+
+
+# An instance is returned as it is, same as tuple(tuple_instance).
+def test_new_from_instance() -> None:
+    a = UniqueSeq([1, 2, 3])
+    assert UniqueSeq(a) is a
+
+
+# UniqueSeq is a sequence and is hashable, but it is not a tuple.
+def test_types() -> None:
+    a = UniqueSeq([1, 2, 3])
+    assert isinstance(a, Sequence)
+    assert isinstance(a, Hashable)
+    assert not isinstance(a, tuple)
+
+
+# Two instances are equal when they have the same items in the same order.
+# An instance is never equal to a tuple or a list, same as a list is never
+# equal to a tuple.
+def test_eq() -> None:
+    a = UniqueSeq([1, 2, 3])
+    assert a == UniqueSeq([1, 2, 2, 3])
+    assert a != UniqueSeq([3, 2, 1])
+    assert a != UniqueSeq([1, 2])
+    assert a != (1, 2, 3)
+    assert a != [1, 2, 3]
+
+
+# Equal instances have the same hash, so they can be used in sets and as keys
+# of dictionaries.
+def test_hash() -> None:
+    a, b = UniqueSeq([1, 2, 3]), UniqueSeq([1, 2, 3])
+    assert hash(a) == hash(b)
+    assert len({a, b, UniqueSeq([3, 2, 1])}) == 2
+    assert {a: "a"}[b] == "a"
+
+
+def test_immutable() -> None:
+    a = UniqueSeq([1, 2, 3])
+    with pytest.raises(AttributeError):
+        a._data = (1, 2)
+    with pytest.raises(AttributeError):
+        a.other = 1
+    with pytest.raises(AttributeError):
+        del a._data
+    with pytest.raises(TypeError):
+        a[0] = 2
+
+
+# UniqueSeq does not have the concate operation. Since UniqueSeq need to keep
+# uniqueness, we cannot gauranttee the length of the result equal the the sum
+# of the length of the two operands, and it can cause confusion and make the
+# behavior unpredictable.
 def test_add_failure() -> None:
     a = UniqueSeq([1, 2, 3])
-    # UniqueSeq.__add__
     with pytest.raises(TypeError):
         _ = a + [1]
+    with pytest.raises(TypeError):
+        _ = a + a
 
 
-# Same reason with concate operation above, we block the mul operation.
+# Same reason with concate operation above, there is no mul operation.
 def test_mul_failure() -> None:
     a = UniqueSeq([1, 2, 3])
-    # UniqueSeq.__mul__
     with pytest.raises(TypeError):
         _ = a * 2
-    # UniqueSeq.__rmul__
     with pytest.raises(TypeError):
         _ = 2 * a
 
 
-# To make up the lack of add and mul operation, we introduce the or operation.
-# This operation will have similar behavior with the set.__or__ operation, which
-# will keep the uniqueness of the results. However UniqueSeq.__or__ will keep
-# the order of the arguments, and it accepts any instanace of Iterable[Hashable]
-# as the right operand.
-@pytest.mark.parametrize("b", [[1, 2, 4], (1, 2, 4), iter([1, 2, 4])])
-def test_or(b) -> None:
-    a = UniqueSeq([1, 2, 3])
-    # UniqueSeq.__or__
-    c = a | b
+# To make up the lack of add and mul operation, UniqueSeq has the set
+# operations. They behave like the ones of set, and keep the order of the
+# items, first the items from the left operand, then the items from the right
+# operand.
+@pytest.mark.parametrize(
+    ("operation", "expected"),
+    [
+        (lambda a, b: a | b, [1, 2, 3, 5]),
+        (lambda a, b: b | a, [3, 2, 5, 1]),
+        (lambda a, b: a & b, [2, 3]),
+        (lambda a, b: b & a, [3, 2]),
+        (lambda a, b: a - b, [1]),
+        (lambda a, b: b - a, [5]),
+        (lambda a, b: a ^ b, [1, 5]),
+        (lambda a, b: b ^ a, [5, 1]),
+    ],
+)
+def test_set_operations(operation, expected) -> None:
+    a, b = UniqueSeq([1, 2, 3]), UniqueSeq([3, 2, 5])
+    c = operation(a, b)
     assert isinstance(c, UniqueSeq)
-    assert c == (1, 2, 3, 4)
+    assert c == UniqueSeq(expected)
 
 
-# We intentionally don't implement the UniqueSeq.__ror__ operation. It is
-# aligned with the built-in collection behavior. For example
-# >>> a = {1, 2, 3}
-# >>> b = frozenset([1, 2, 4])
-# >>> type(a | b)
-# <class 'set'>
-# >>> type(b | a)
-# <class 'frozenset'>
-# The result and the behavior depend on the left operand.
-def test_or_failure() -> None:
+@pytest.mark.parametrize(
+    "operation",
+    [
+        lambda a, b: a | b,
+        lambda a, b: a & b,
+        lambda a, b: a - b,
+        lambda a, b: a ^ b,
+    ],
+)
+def test_set_operations_with_empty(operation) -> None:
+    a, empty = UniqueSeq([1, 2, 3]), UniqueSeq()
+    assert operation(empty, empty) == empty
+    assert operation(a, a) in (a, empty)
+
+
+# Both operands of the set operations have to be instances of UniqueSeq. To
+# use other iterables, convert them to UniqueSeq first.
+@pytest.mark.parametrize("b", [[1, 2, 4], (1, 2, 4), {1, 2, 4}])
+def test_set_operations_failure(b) -> None:
     a = UniqueSeq([1, 2, 3])
-    b = [1, 2, 4]
-    with pytest.raises(TypeError):
-        _ = b | a
+    for operation in [
+        lambda x, y: x | y,
+        lambda x, y: x & y,
+        lambda x, y: x - y,
+        lambda x, y: x ^ y,
+    ]:
+        with pytest.raises(TypeError):
+            _ = operation(a, b)
+        if not isinstance(b, set):
+            with pytest.raises(TypeError):
+                _ = operation(b, a)
+    assert a | UniqueSeq(b) == UniqueSeq([1, 2, 3, 4])
 
 
-# We also implement the UniqueSeq.union method, in case we want to combine
-# multiple iterables.
-def test_union() -> None:
+# UniqueSeq does not have the ordering operations. A tuple compares item by
+# item and a set tests for subset, and neither is clearly what is expected from
+# a sequence of unique items.
+@pytest.mark.parametrize(
+    "b", [UniqueSeq([1, 2]), UniqueSeq([1, 2, 3]), (1, 2, 3), [1, 2, 3]]
+)
+def test_ordering_failure(b) -> None:
     a = UniqueSeq([1, 2, 3])
-    c = a.union([1, 2, 4], (1, 2, 5), iter((1, 2, 6)))
-    assert isinstance(c, UniqueSeq)
-    assert c == (1, 2, 3, 4, 5, 6)
+    for operation in [
+        lambda x, y: x <= y,
+        lambda x, y: x < y,
+        lambda x, y: x >= y,
+        lambda x, y: x > y,
+    ]:
+        with pytest.raises(TypeError):
+            _ = operation(a, b)
+        with pytest.raises(TypeError):
+            _ = operation(b, a)
 
 
-# Other common sequence operations, these are inherited from the tuple class.
+# Other common sequence operations.
 # https://docs.python.org/3/library/stdtypes.html#common-sequence-operations
 def test_other_common_seq_operations() -> None:
     s = UniqueSeq(range(10))
@@ -92,26 +187,48 @@ def test_other_common_seq_operations() -> None:
     assert 10 not in s
     # s[i]
     assert s[5] == 5
-    # s[i:j]
-    assert s[3:6] == (3, 4, 5)
+    assert s[-1] == 9
+    with pytest.raises(IndexError):
+        _ = s[10]
+    # s[i:j], a slice is an instance of UniqueSeq
+    assert s[3:6] == UniqueSeq([3, 4, 5])
     # s[i:j:k]
-    assert s[2:8:2] == (2, 4, 6)
+    assert s[2:8:2] == UniqueSeq([2, 4, 6])
+    assert s[::-1] == UniqueSeq(range(9, -1, -1))
     # len(s)
     assert len(s) == 10
     # min(s)
     assert min(s) == 0
     # max(s)
     assert max(s) == 9
+    # iter(s) and reversed(s)
+    assert list(s) == list(range(10))
+    assert list(reversed(s)) == list(range(9, -1, -1))
     # s.index(x[, i[, j]])
     assert s.index(5) == 5
+    assert s.index(5, 2, 8) == 5
+    with pytest.raises(ValueError):
+        _ = s.index(10)
+    with pytest.raises(ValueError):
+        _ = s.index(5, 6)
     # s.count(x)
     assert s.count(5) == 1
+    assert s.count(10) == 0
 
 
 # repr of UniqueSeq
 def test_repr() -> None:
-    a = UniqueSeq([1, 2, 3])
-    assert repr(a) == "UniqueSeq((1, 2, 3))"
+    assert repr(UniqueSeq([1, 2, 3])) == "UniqueSeq((1, 2, 3))"
+    assert repr(UniqueSeq([1])) == "UniqueSeq((1,))"
+    assert repr(UniqueSeq()) == "UniqueSeq(())"
+    assert str(UniqueSeq([1, 2, 3])) == "UniqueSeq((1, 2, 3))"
+
+
+def test_copy_and_pickle() -> None:
+    a = UniqueSeq([(1, 2), (3, 4)])
+    for b in [copy.copy(a), copy.deepcopy(a), pickle.loads(pickle.dumps(a))]:
+        assert isinstance(b, UniqueSeq)
+        assert b == a
 
 
 # UniqueSeq contains a generic type parameter and support type hinting.
@@ -139,7 +256,7 @@ def test_item_type_success(T) -> None:
 # pydantic.BaseModel will automatically parse the input
 @pytest.mark.parametrize(
     "a",
-    [[1, 2, 3], (1, 2, 3), iter([1, 2, 3]), ["1", 2, "3"]],
+    [[1, 2, 3], (1, 2, 3), iter([1, 2, 3]), ["1", 2, "3"], [1, 2, 2, 3]],
 )
 def test_pydantic_base_model_with_item_type_success(a) -> None:
     class TestModel(BaseModel):
@@ -147,7 +264,7 @@ def test_pydantic_base_model_with_item_type_success(a) -> None:
 
     model = TestModel(a=a)
     assert isinstance(model.a, UniqueSeq)
-    assert model.a == (1, 2, 3)
+    assert model.a == UniqueSeq([1, 2, 3])
 
 
 # If the input item type does not match, pydantic will raise ValidationError
@@ -160,14 +277,26 @@ def test_pydantic_base_model_with_item_type_failure() -> None:
         _ = TestModel(a=[(1, 2), 1])
 
 
+# The items of an instance of UniqueSeq are validated as well.
+def test_pydantic_base_model_with_instance() -> None:
+    class TestModel(BaseModel):
+        a: UniqueSeq[int]
+
+    model = TestModel(a=UniqueSeq([1, 2, 3]))
+    assert model.a == UniqueSeq([1, 2, 3])
+
+    with pytest.raises(ValidationError):
+        _ = TestModel(a=UniqueSeq(["a", "b"]))
+
+
 # When no item type is provided, pydantic will test if input is hashable
 def test_pydantic_base_model_no_item_type() -> None:
     class TestModel(BaseModel):
         a: UniqueSeq
 
-    model = TestModel(a=[1, 2, 3])
+    model = TestModel(a=[1, "a", (2, 3)])
     assert isinstance(model.a, UniqueSeq)
-    assert model.a == (1, 2, 3)
+    assert model.a == UniqueSeq([1, "a", (2, 3)])
 
     # list [1, 2] is not hashable
     with pytest.raises(TypeError):
@@ -180,22 +309,39 @@ def test_pydantic_base_model_no_item_type() -> None:
 
     model = OtherTestModel(a=[[1, 2]])
     assert isinstance(model.a, UniqueSeq)
-    assert model.a == ((1, 2),)
+    assert model.a == UniqueSeq([(1, 2)])
 
 
-# Since UniqueSeq is a subclass of tuple, pydantic will serialize and
-# deserialize in the same way as tuple.
-def test_pydantic_base_model_serialization() -> None:
+# pydantic serializes UniqueSeq in the same way as tuple, to a tuple in the
+# python mode and to an array in the json mode.
+@pytest.mark.parametrize("item_type", [int, None])
+def test_pydantic_base_model_serialization(item_type) -> None:
     class TestModel(BaseModel):
-        a: UniqueSeq[int]
+        a: UniqueSeq if item_type is None else UniqueSeq[item_type]
 
     model = TestModel(a=[1, 2, 2, 3])
 
     # serialization
     model_dict = model.model_dump()
     assert model_dict == {"a": (1, 2, 3)}
+    assert model.model_dump(mode="json") == {"a": [1, 2, 3]}
+    model_json = model.model_dump_json()
+    assert model_json == '{"a":[1,2,3]}'
 
     # deserialization
-    other_model = TestModel(**model_dict)
-    assert isinstance(other_model.a, UniqueSeq)
-    assert other_model.a == (1, 2, 3)
+    for other_model in [
+        TestModel(**model_dict),
+        TestModel.model_validate_json(model_json),
+    ]:
+        assert isinstance(other_model.a, UniqueSeq)
+        assert other_model.a == UniqueSeq([1, 2, 3])
+        assert other_model == model
+
+
+def test_pydantic_base_model_json_schema() -> None:
+    class TestModel(BaseModel):
+        a: UniqueSeq[int]
+
+    schema = TestModel.model_json_schema()
+    assert schema["properties"]["a"]["type"] == "array"
+    assert schema["properties"]["a"]["items"] == {"type": "integer"}

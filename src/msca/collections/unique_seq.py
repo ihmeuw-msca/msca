@@ -1,75 +1,199 @@
-from collections.abc import Hashable, Iterable, Iterator
-from itertools import chain, filterfalse
-from types import GenericAlias
-from typing import Any, Never, Self, TypeVar, get_args
+import itertools
+import operator
+import sys
+import types
+import typing
+from collections import abc
 
-from pydantic import GetCoreSchemaHandler
+import pydantic
 from pydantic_core import core_schema
 
-T = TypeVar("T", bound=Hashable)
+T = typing.TypeVar("T", bound=abc.Hashable)
 
 
-def unique_everseen(
-    iterable: Iterable[T], seen: Iterable[T] = ()
-) -> Iterator[T]:
-    seen = set(seen)
-    for item in filterfalse(seen.__contains__, iterable):
-        seen.add(item)
-        yield item
+class UniqueSeq(abc.Sequence[T]):
+    """An immutable and hashable sequence of unique items.
 
+    Items keep the order in which they first appear in the given iterable
+    and later duplicates are dropped. Indexing with a slice returns a
+    :class:`UniqueSeq`.
 
-def _unsupported_operand_type_error(operand: str, x: Any, y: Any) -> TypeError:
-    return TypeError(
-        f"unsupported operand type(s) for {operand}: '{type(x).__name__}' and '{type(y).__name__}'"
-    )
+    Two instances are equal when they hold the same items in the same
+    order. An instance is never equal to a tuple or a list.
 
+    The operators ``|``, ``&``, ``-`` and ``^`` work as they do for sets,
+    but keep the order of the items: first the items of the left operand,
+    then, for ``|`` and ``^``, the new items of the right operand. Both
+    operands must be instances of :class:`UniqueSeq`.
 
-class UniqueSeq(tuple[T, ...]):
-    def __new__(cls, iterable: Iterable[T] = ()) -> Self:
+    The ordering operators ``<``, ``<=``, ``>`` and ``>=`` are not supported
+    and raise :class:`TypeError`.
+
+    Parameters
+    ----------
+    iterable
+        Hashable items of the sequence, by default empty. If it is an
+        instance of the class already, it is returned as it is.
+
+    Raises
+    ------
+    TypeError
+        Raised when ``iterable`` is not iterable or an item is not hashable.
+
+    Examples
+    --------
+    >>> a = UniqueSeq([1, 2, 2, 3])
+    >>> a
+    UniqueSeq((1, 2, 3))
+    >>> b = UniqueSeq([3, 2, 5])
+    >>> a | b
+    UniqueSeq((1, 2, 3, 5))
+    >>> a & b
+    UniqueSeq((2, 3))
+    >>> a - b
+    UniqueSeq((1,))
+    >>> a ^ b
+    UniqueSeq((1, 5))
+
+    """
+
+    __slots__ = ("_data",)
+    _data: tuple[T, ...]
+
+    def __new__(cls, iterable: abc.Iterable[T] = ()) -> typing.Self:
         if isinstance(iterable, cls):
             return iterable
-        return super().__new__(cls, unique_everseen(iterable))
-
-    def union(self, *iterables: Iterable[T]) -> Self:
-        value = unique_everseen(chain(*iterables), seen=self)
-        return super().__new__(type(self), chain(self, value))
-
-    def __or__(self, value: Iterable[T]) -> Self:
-        return self.union(value)
-
-    def __add__(self, value: Any) -> Never:
-        raise _unsupported_operand_type_error("+", self, value)
-
-    def __mul__(self, value: Any) -> Never:
-        raise _unsupported_operand_type_error("*", self, value)
-
-    def __rmul__(self, value: Any) -> Never:
-        raise _unsupported_operand_type_error("*", value, self)
-
-    def __repr__(self) -> str:
-        return f"{type(self).__name__}({super().__repr__()})"
-
-    def __str__(self) -> str:
-        return super().__repr__()
-
-    def __class_getitem__(cls, item_type: Any) -> GenericAlias:
-        if isinstance(item_type, tuple) and len(item_type) != 1:
-            raise TypeError(
-                f"Wrong number of parameters for '{cls.__name__}', "
-                f"actual {len(item_type)}, expected 1"
-            )
-        return super().__class_getitem__(item_type)
+        unique_iterable = dict.fromkeys(iterable)
+        return cls._from_unique_iterable(unique_iterable)
 
     @classmethod
-    def __get_pydantic_core_schema__(
-        cls, source: Any, handler: GetCoreSchemaHandler
-    ) -> core_schema.CoreSchema:
-        instance_schema = core_schema.is_instance_schema(cls)
+    def _from_unique_iterable(cls, iterable: abc.Iterable[T]) -> typing.Self:
+        instance = super().__new__(cls)
+        object.__setattr__(instance, "_data", tuple(iterable))
+        return instance
 
-        iterable_schema: dict[str, Any] = {"type": "generator"}
-        if item_type := get_args(source):
-            iterable_schema["items_schema"] = handler(item_type[0])
-        non_instance_schema = core_schema.no_info_after_validator_function(
-            cls, iterable_schema
+    # general object
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self._data})"
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, UniqueSeq):
+            return self._data == other._data
+        return NotImplemented
+
+    # immutable
+    def __setattr__(self, name: str, value: object) -> typing.NoReturn:
+        raise AttributeError(f"'{type(self).__name__}' object is immutable")
+
+    def __delattr__(self, name: str) -> typing.NoReturn:
+        raise AttributeError(f"'{type(self).__name__}' object is immutable")
+
+    # hashable
+    def __hash__(self) -> int:
+        return hash(self._data)
+
+    # sequence
+    def __len__(self) -> int:
+        return len(self._data)
+
+    @typing.overload
+    def __getitem__(self, index: int) -> T: ...
+    @typing.overload
+    def __getitem__(self, index: slice) -> typing.Self: ...
+    def __getitem__(self, index: int | slice) -> T | typing.Self:
+        if isinstance(index, slice):
+            return type(self)._from_unique_iterable(self._data[index])
+        return self._data[index]
+
+    def __contains__(self, item: object) -> bool:
+        return item in self._data
+
+    def __iter__(self) -> abc.Iterator[T]:
+        return iter(self._data)
+
+    def __reversed__(self) -> abc.Iterator[T]:
+        return reversed(self._data)
+
+    def count(self, value: object) -> int:
+        return int(value in self._data)
+
+    def index(
+        self, value: object, start: int = 0, stop: int = sys.maxsize
+    ) -> int:
+        return self._data.index(value, start, stop)
+
+    # set-like
+    def __or__(self, other: object) -> typing.Self:
+        if not isinstance(other, UniqueSeq):
+            return NotImplemented
+        self_set = set(self._data)
+        return type(self)._from_unique_iterable(
+            itertools.chain(
+                self._data,
+                itertools.filterfalse(self_set.__contains__, other._data),
+            )
         )
-        return core_schema.union_schema([instance_schema, non_instance_schema])
+
+    def __and__(self, other: object) -> typing.Self:
+        if not isinstance(other, UniqueSeq):
+            return NotImplemented
+        other_set = set(other._data)
+        return type(self)._from_unique_iterable(
+            filter(other_set.__contains__, self._data)
+        )
+
+    def __sub__(self, other: object) -> typing.Self:
+        if not isinstance(other, UniqueSeq):
+            return NotImplemented
+        other_set = set(other._data)
+        return type(self)._from_unique_iterable(
+            itertools.filterfalse(other_set.__contains__, self._data)
+        )
+
+    def __xor__(self, other: object) -> typing.Self:
+        if not isinstance(other, UniqueSeq):
+            return NotImplemented
+        self_set, other_set = set(self._data), set(other._data)
+        return type(self)._from_unique_iterable(
+            itertools.chain(
+                itertools.filterfalse(other_set.__contains__, self._data),
+                itertools.filterfalse(self_set.__contains__, other._data),
+            )
+        )
+
+    # pickle
+    def __reduce__(
+        self,
+    ) -> tuple[
+        abc.Callable[[abc.Iterable[T]], typing.Self], tuple[tuple[T, ...]]
+    ]:
+        return (type(self)._from_unique_iterable, (self._data,))
+
+    # generic
+    def __class_getitem__(cls, item: typing.Any) -> types.GenericAlias:
+        if isinstance(item, tuple) and len(item) != 1:
+            raise TypeError(
+                f"Wrong number of parameters for '{cls.__name__}', "
+                f"actual {len(item)}, expected 1"
+            )
+        return super().__class_getitem__(item)
+
+    # pydantic
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source: typing.Any, handler: pydantic.GetCoreSchemaHandler
+    ) -> core_schema.CoreSchema:
+        item_schema, iterable_type = core_schema.any_schema(), abc.Iterable
+        if args := typing.get_args(source):
+            item_schema = handler.generate_schema(args[0])
+            iterable_type = abc.Iterable[args[0]]
+        iterable_schema = handler.generate_schema(iterable_type)
+        ser_schema = core_schema.plain_serializer_function_ser_schema(
+            operator.attrgetter("_data"),
+            return_schema=core_schema.tuple_schema(
+                [item_schema], variadic_item_index=0
+            ),
+        )
+        return core_schema.no_info_after_validator_function(
+            cls, iterable_schema, serialization=ser_schema
+        )
