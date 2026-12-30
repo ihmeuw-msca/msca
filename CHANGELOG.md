@@ -5,6 +5,43 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-30
+
+### Added
+
+- Support for Python 3.13 and 3.14.
+- Version menu in the sidebar of the documentation site.
+- `docs` workflow that can be started by hand to rebuild the documentation
+  site without a release.
+
+### Changed
+
+- `UniqueSeq` is reworked and is no longer a subclass of `tuple`:
+  - it supports the set operators `|`, `&`, `-` and `^`, which keep the
+    order of the items and need a `UniqueSeq` on both sides; `a | [4]` now
+    raises `TypeError` and the `union` method is removed;
+  - an instance is equal only to another `UniqueSeq` with the same items in
+    the same order, never to a tuple;
+  - the ordering operators `<`, `<=`, `>` and `>=` are removed and raise
+    `TypeError`;
+  - indexing with a slice returns a `UniqueSeq`, and `str` gives the same
+    text as `repr`;
+  - as a pydantic field, the items of a `UniqueSeq` instance are validated.
+- `msca` is now a pure Python package, released as one wheel for all
+  platforms plus the source distribution. Installing no longer needs a C
+  compiler on any platform.
+- `build_integration_weights` builds its indices with numpy instead of a
+  Cython extension; the results are unchanged.
+- The documentation site builds the latest patch release of every minor
+  series found in the git tags; `docs/meta.toml` is removed.
+- CI checks the code with ruff and runs the tests on Python 3.11 to 3.14
+  with warnings as errors.
+
+### Removed
+
+- The Cython extension `msca.integrate.cython_utils` and its build files
+  (`setup.py`, `MANIFEST.in`).
+
 ## [0.5.2] - 2026-12-29
 
 ### Fixed
@@ -59,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `msca.modeling.effective_sample_size` for the effective sample size of
   cause-specific death rates (#27).
 
+[0.6.0]: https://github.com/ihmeuw-msca/msca/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/ihmeuw-msca/msca/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/ihmeuw-msca/msca/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ihmeuw-msca/msca/compare/v0.4.2...v0.5.0

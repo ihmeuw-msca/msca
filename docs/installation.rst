@@ -6,12 +6,12 @@ Python version
 --------------
 
 The package :code:`msca` is written in Python
-and requires Python 3.10 or later.
+and requires Python 3.11 or later.
 
 Install msca
 ----------------
 
-Regmod package is distributed at
+The package is distributed at
 `PyPI <https://pypi.org/project/msca/>`_.
 To install the package:
 

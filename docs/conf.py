@@ -10,8 +10,9 @@
 # add these directories to sys.path here. If the directory is relative to the
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 #
+import os
 import tomllib
-from datetime import datetime
+from datetime import UTC, datetime
 
 with open("../pyproject.toml", "rb") as f:
     pyproject = tomllib.load(f)
@@ -21,7 +22,7 @@ with open("../pyproject.toml", "rb") as f:
 
 project = pyproject["project"]["name"]
 author = ", ".join([info["name"] for info in pyproject["project"]["authors"]])
-copyright = f"{datetime.today().year}, {author}"
+copyright = f"{datetime.now(tz=UTC).year}, {author}"
 
 # The full version, including alpha/beta/rc tags
 version = pyproject["project"]["version"]
@@ -87,3 +88,8 @@ html_theme_options = {
         "color-background-secondary": "#202020",
     },
 }
+
+# versions listed in the sidebar menu, set by build.py when it builds the
+# site for all versions (see _templates/sidebar/variant-selector.html)
+versions = [v for v in os.environ.get("MSCA_DOCS_VERSIONS", "").split(",") if v]
+html_context = {"versions": versions, "current_version": version}
