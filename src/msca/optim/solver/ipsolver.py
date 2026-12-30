@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from msca.linalg.matrix import Matrix
+from msca.linalg.matrix import Matrix, asmatrix
 
 
 @dataclass
@@ -56,6 +56,12 @@ class IPSolver:
         The constraint linear mapping.
     cvec
         The constraint bounds.
+
+    Notes
+    -----
+    The hessian and the constraint matrix can be dense or sparse
+    independently. When one is dense and the other is sparse, the linear
+    system of each iteration is dense, and it is solved with the dense solver.
 
     """
 
@@ -256,6 +262,9 @@ class IPSolver:
 
             # compute all directions
             mat = self.hess(p[0]) + csv_mat.T.dot(self.cmat)
+            if not isinstance(mat, Matrix):
+                # sum of a dense and a sparse matrix is dense
+                mat = asmatrix(np.asarray(mat))
             vec = -f[2] + self.cmat.T.dot(sf2_vec - sv_vec * f[0])
             dx = mat.solve(vec, method=mat_solve_method, **mat_solve_options)
             ds = -f[0] - self.cmat.dot(dx)
