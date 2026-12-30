@@ -5,7 +5,7 @@ from numpy.typing import NDArray
 
 
 def armijo_line_search(
-    gradient: Callable,
+    gradient: Callable[[NDArray], NDArray],
     x: NDArray,
     dx: NDArray,
     step_init: float = 1.0,

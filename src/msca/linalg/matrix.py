@@ -34,6 +34,28 @@ class Matrix(ABC):
 
     """
 
+    @property
+    @abstractmethod
+    def T(self) -> Matrix:
+        """Transpose of the matrix."""
+
+    @abstractmethod
+    def dot(self, x: ArrayLike) -> NDArray | Matrix:
+        """Dot product operator for the matrix.
+
+        Parameters
+        ----------
+        x
+            Give vector or matrix.
+
+        Returns
+        -------
+        NDArray | Matrix
+            Results of the dot product. If the result is two dimensional it will
+            be an instance of the :py:class:`Matrix` class.
+
+        """
+
     @abstractmethod
     def scale_rows(self, x: ArrayLike) -> Matrix:
         """Scale rows of the matrix.
@@ -69,7 +91,7 @@ class Matrix(ABC):
         """
 
     @abstractmethod
-    def solve(self, x: ArrayLike) -> NDArray:
+    def solve(self, x: ArrayLike, method: str = "", **kwargs) -> NDArray:
         """Solve the linear system.
 
         Parameters
@@ -78,6 +100,11 @@ class Matrix(ABC):
             A vector that represent the right hand side of the linear equation.
             The size of the vector should align with the number of rows of the
             matrix.
+        method
+            Solver to use, by default "", the direct solver. The other option
+            is "cg", the conjugate gradient method.
+        **kwargs
+            Passed to the solver.
 
         Returns
         -------
@@ -241,17 +268,17 @@ class CSRMatrix(sp.sparse.csr_matrix, Matrix):
             return result
         return asmatrix(result)
 
-    def scale_rows(self, x: NDArray) -> CSRMatrix:
+    def scale_rows(self, x: ArrayLike) -> CSRMatrix:
         x = np.asarray(x)
         return CSRMatrix(sp.sparse.spdiags(x, 0, len(x), len(x)) * self)
 
-    def scale_cols(self, x: NDArray) -> CSRMatrix:
+    def scale_cols(self, x: ArrayLike) -> CSRMatrix:
         x = np.asarray(x)
         result = self.copy()
         result.data *= x[result.indices]
         return CSRMatrix(result)
 
-    def solve(self, x: NDArray, method: str = "", **kwargs) -> NDArray:
+    def solve(self, x: ArrayLike, method: str = "", **kwargs) -> NDArray:
         x = np.asarray(x)
         if method == "":
             result = sp.sparse.linalg.spsolve(self, x, **kwargs)
@@ -307,17 +334,17 @@ class CSCMatrix(sp.sparse.csc_matrix, Matrix):
             return result
         return asmatrix(result)
 
-    def scale_rows(self, x: NDArray) -> CSCMatrix:
+    def scale_rows(self, x: ArrayLike) -> CSCMatrix:
         x = np.asarray(x)
         result = self.copy()
         result.data *= x[result.indices]
         return CSCMatrix(result)
 
-    def scale_cols(self, x: NDArray) -> CSCMatrix:
+    def scale_cols(self, x: ArrayLike) -> CSCMatrix:
         x = np.asarray(x)
         return CSCMatrix(self * sp.sparse.spdiags(x, 0, len(x), len(x)))
 
-    def solve(self, x: NDArray, method: str = "", **kwargs) -> NDArray:
+    def solve(self, x: ArrayLike, method: str = "", **kwargs) -> NDArray:
         x = np.asarray(x)
         if method == "":
             result = sp.sparse.linalg.spsolve(self, x, **kwargs)
@@ -349,7 +376,7 @@ matrix_classes: tuple[type, ...] = (
 
 """
 
-matrix_class_dict: dict[type, type] = {
+matrix_class_dict: dict[type, type[Matrix]] = {
     np.ndarray: NumpyMatrix,
     sp.sparse.csc_matrix: CSCMatrix,
     sp.sparse.csr_matrix: CSRMatrix,

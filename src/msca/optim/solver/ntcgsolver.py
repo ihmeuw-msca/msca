@@ -5,8 +5,9 @@ from functools import partial
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.sparse.linalg import cg
+from scipy.sparse.linalg import LinearOperator, cg
 
+from msca.linalg.matrix import Matrix
 from msca.optim.line_search import line_search_map
 from msca.optim.precon import precon_builder_map
 
@@ -36,7 +37,7 @@ class NTCGResult:
     success: bool
     fun: float
     grad: NDArray
-    hess: NDArray
+    hess: Matrix | LinearOperator
     niter: int
 
 
@@ -54,7 +55,12 @@ class NTCGSolver:
 
     """
 
-    def __init__(self, fun: Callable, grad: Callable, hess: Callable):
+    def __init__(
+        self,
+        fun: Callable[[NDArray], float],
+        grad: Callable[[NDArray], NDArray],
+        hess: Callable[[NDArray], Matrix | LinearOperator],
+    ) -> None:
         self.fun = fun
         self.grad = grad
         self.hess = hess
@@ -123,10 +129,11 @@ class NTCGSolver:
 
         # initialize the parameters
         x = x0.copy()
-        line_search = line_search_map[line_search]
+        line_search_fun = line_search_map[line_search]
         line_search_options = line_search_options or {}
+        builder = None
         if precon_builder is not None:
-            precon_builder = precon_builder_map[precon_builder](
+            builder = precon_builder_map[precon_builder](
                 **(precon_builder_options or {})
             )
         cg_options = dict(cg_options or {})
@@ -171,13 +178,13 @@ class NTCGSolver:
             hess = self.hess(x)
 
             cg_options["callback"] = partial(cg_iter_counter, cg_info=cg_info)
-            if precon_builder is not None:
-                cg_options["M"] = precon_builder(x_pair, g_pair)
+            if builder is not None:
+                cg_options["M"] = builder(x_pair, g_pair)
             cg_options["maxiter"] = get_cg_maxiter(niter)
             dx = cg(hess, -g, **cg_options)[0]
 
             # get step size
-            step = line_search(self.grad, x, dx, **line_search_options)
+            step = line_search_fun(self.grad, x, dx, **line_search_options)
             x = x + step * dx
 
             # update f and gnorm
