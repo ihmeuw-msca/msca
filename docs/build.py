@@ -2,8 +2,8 @@
 
 The versions are the latest patch release of every minor series, taken from
 the git tags. Each one is checked out and built with the ``conf.py``,
-``_templates`` and ``_static`` of the commit this script starts from. Run it from the
-``docs`` folder with a clean working tree.
+``_templates`` and ``_static`` of the commit this script starts from. Run it
+from the ``docs`` folder with a clean working tree.
 
 """
 
