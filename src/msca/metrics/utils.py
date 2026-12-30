@@ -31,14 +31,26 @@ def get_weighted_mean(
 
     Examples
     --------
+    >>> import pandas as pd
+    >>> from msca.metrics import get_weighted_mean
+    >>> df = pd.DataFrame(
+    ...     {
+    ...         "region": ["a", "a", "b", "b"],
+    ...         "sales": [1.0, 3.0, 2.0, 5.0],
+    ...         "sample_weights": [1.0, 3.0, 1.0, 1.0],
+    ...     }
+    ... )
     >>> # Calculate weighted mean of sales by region
-    >>> weighted_means = get_weighted_mean(
+    >>> get_weighted_mean(
     ...     data=df,
     ...     obs="sales",
     ...     weights="sample_weights",
     ...     groupby=["region"],
     ...     name="avg_sales",
     ... )
+      region  avg_sales
+    0      a        2.5
+    1      b        3.5
     """
     data_copy = data[groupby + [obs, weights]].copy()
     data_copy[name] = data_copy[obs] * data_copy[weights]

@@ -11,6 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `asmatrix` accepts scipy sparse arrays: a `csc_array` is converted to
   `CSCMatrix` and a `csr_array` to `CSRMatrix`.
+- `msca.__version__`.
+- Shorter imports: `Matrix`, `NumpyMatrix`, `CSRMatrix`, `CSCMatrix` and
+  `asmatrix` from `msca.linalg`, `build_integration_weights` from
+  `msca.integrate`, and `IPSolver`, `NTCGSolver` and `NTSolver` from
+  `msca.optim`. The longer import paths still work.
+- Documentation: a quick start page, API pages for `msca.integrate`,
+  `msca.metrics`, `msca.optim.line_search` and `msca.optim.precon`,
+  `NTCGSolver` on the solver page, and a README with an overview and an
+  example.
+
+### Changed
+
+- Minimum versions of the dependencies are declared: numpy 2.0, scipy 1.14,
+  pandas 2.2.2, pydantic 2.6 and scikit-learn 1.5. They are tested in CI.
 
 ### Fixed
 
@@ -20,7 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   return a plain numpy array unless the result is two dimensional.
 - `CSRMatrix` and `CSCMatrix` raise `ValueError` for a sparse array that is
   not two dimensional.
-
+- A model field of type `UniqueSeq` without an item type failed to build
+  with older versions of pydantic, such as 2.9.
+- Grouped metrics in `Metric.eval` and `Metric.eval_skill` raised a
+  `DeprecationWarning` with pandas 2.2.
 - `IPSolver.minimize` raised `AttributeError` when the hessian was dense and
   the constraint matrix sparse, or the reverse. The two can now be dense or
   sparse independently; a mixed pair is solved as a dense system.
