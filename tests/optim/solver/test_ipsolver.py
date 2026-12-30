@@ -39,16 +39,16 @@ def test_ipsolver_initial_point_is_solution():
     # with slack and dual variables initialized at one and m_init = 1, the
     # KKT residual is zero at x0 = vec - 1 when cvec = vec
     solver = IPSolver(objective, gradient, hessian, cmat, vec)
-    for max_iter in [0, 100]:
-        result = solver.minimize(x0=vec - 1.0, mtol=1.0, max_iter=max_iter)
+    for maxiter in [0, 100]:
+        result = solver.minimize(x0=vec - 1.0, mtol=1.0, maxiter=maxiter)
         assert result.success
         assert result.niter == 0
         assert np.allclose(result.x, vec - 1.0)
 
 
-def test_ipsolver_max_iter_zero_not_converged():
+def test_ipsolver_maxiter_zero_not_converged():
     solver = IPSolver(objective, gradient, hessian, cmat, cvec)
-    result = solver.minimize(x0=np.zeros(5), max_iter=0)
+    result = solver.minimize(x0=np.zeros(5), maxiter=0)
     assert not result.success
     assert result.niter == 0
 
@@ -94,7 +94,7 @@ def test_ipsolver_m_freq() -> None:
     assert np.allclose(result_freq1.x, result_freq3.x, atol=1e-5)
 
     # the barrier parameter is never updated
-    result = solver.minimize(m_freq=100, max_iter=20, **kwargs)
+    result = solver.minimize(m_freq=100, maxiter=20, **kwargs)
     assert not result.success
     assert result.niter == 20
 
@@ -122,14 +122,14 @@ def test_ipsolver_update_params() -> None:
 
     # a direction that reduces the KKT residual, the initial step is accepted
     dp = [-solver.get_kkt(p, m)[2], np.zeros(5), np.zeros(5)]
-    step, p_next = solver._update_params(p, dp, m, a_init=0.1)
+    step, p_next = solver._update_params(p, dp, m, step_init=0.1)
     assert step == 0.1
     assert get_gnorm(p_next) < get_gnorm(p)
 
     # a direction that increases the KKT residual, the step stops at the
     # lower bound
     dp = [solver.get_kkt(p, m)[2], np.zeros(5), np.zeros(5)]
-    step, p_next = solver._update_params(p, dp, m, a_lb=0.5)
+    step, p_next = solver._update_params(p, dp, m, step_lb=0.5)
     assert step >= 0.5
     assert step * 0.9 < 0.5
     assert np.allclose(p_next[0], p[0] + step * dp[0])

@@ -107,10 +107,10 @@ class IPSolver(Solver):
         p: list[NDArray],
         dp: list[NDArray],
         m: float,
-        a_init: float = 1.0,
-        a_const: float = 0.01,
-        a_scale: float = 0.9,
-        a_lb: float = 1e-3,
+        step_init: float = 1.0,
+        step_const: float = 0.01,
+        step_scale: float = 0.9,
+        step_lb: float = 1e-3,
     ) -> tuple[float, list[NDArray]]:
         """Update parameters with line search.
 
@@ -123,14 +123,14 @@ class IPSolver(Solver):
             A list of direction for the parameters.
         m
             Interior point method barrier variable.
-        a_init
+        step_init
             Initial step size, by default 1.0.
-        a_const
+        step_const
             Constant for the line search condition, the larger the harder, by
             default 0.01.
-        a_scale
+        step_scale
             Shrinkage factor for step size, by default 0.9.
-        a_lb
+        step_lb
             Lower bound of the step size when the step size is below this bound
             the line search will be terminated.
 
@@ -140,7 +140,7 @@ class IPSolver(Solver):
             The step size in the given direction and the updated parameters.
 
         """
-        a = a_init
+        a = step_init
         for i in [1, 2]:
             indices = dp[i] < 0.0
             if not any(indices):
@@ -158,9 +158,9 @@ class IPSolver(Solver):
             lambda a: kkt_norm(step_to(a)),
             lambda: gnorm_curr,
             a,
-            a_const,
-            a_scale,
-            a_lb,
+            step_const,
+            step_scale,
+            step_lb,
         )
         return a, step_to(a)
 
@@ -170,14 +170,11 @@ class IPSolver(Solver):
         xtol: float = 1e-8,
         gtol: float = 1e-8,
         mtol: float = 1e-6,
-        max_iter: int = 100,
+        maxiter: int = 100,
         m_init: float = 1.0,
         m_freq: int = 5,
         m_scale: float = 0.5,
-        a_init: float = 1.0,
-        a_const: float = 0.01,
-        a_scale: float = 0.9,
-        a_lb: float = 1e-3,
+        line_search_options: dict | None = None,
         verbose: bool = False,
         mat_solve_method: str = "",
         mat_solve_options: dict | None = None,
@@ -194,24 +191,18 @@ class IPSolver(Solver):
             Tolerance for the KKT system, by default 1e-8.
         mtol
             Tolerance for the log barrier parameter m, by default 1e-6.
-        max_iter
-            Maximm number of iterations, by default 100.
+        maxiter
+            Maximum number of iterations, by default 100.
         m_init
             Initial interior point bairrier parameter, by default 1.0.
         m_freq
             Parameter m updating frequency, by default 5.
         m_scale
             Shrinkage factor for m updates, by default 0.5
-        a_init
-            Initial step size, by default 1.0.
-        a_const
-            Constant for the line search condition, the larger the harder, by
-            default 0.01.
-        a_scale
-            Shrinkage factor for step size, by default 0.9.
-        a_lb
-            Lower bound of the step size when the step size is below this bound
-            the line search will be terminated.
+        line_search_options
+            Options for the line search, by default None. The keys are
+            ``step_init``, ``step_const``, ``step_scale`` and ``step_lb``, see
+            :py:func:`~msca.optim.line_search.base.backtrack`.
         verbose
             Indicator of if print out convergence history, by default False
         mat_solve_method
@@ -232,6 +223,7 @@ class IPSolver(Solver):
             np.ones(self.cvec.size),
             np.ones(self.cvec.size),
         ]
+        line_search_options = line_search_options or {}
         mat_solve_options = mat_solve_options or {}
 
         m = m_init
@@ -248,7 +240,7 @@ class IPSolver(Solver):
                 niter, self.fun(p[0]), gnorm, xdiff, step, f"{m=:.2e}"
             )
 
-        while (not success) and (niter < max_iter):
+        while (not success) and (niter < maxiter):
             niter += 1
 
             # cache convenient variables
@@ -268,9 +260,7 @@ class IPSolver(Solver):
             dp = [dx, ds, dv]
 
             # get step size
-            step, p = self._update_params(
-                p, dp, m, a_init, a_const, a_scale, a_lb
-            )
+            step, p = self._update_params(p, dp, m, **line_search_options)
 
             # update m
             if niter % m_freq == 0:

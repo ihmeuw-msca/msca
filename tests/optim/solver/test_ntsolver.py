@@ -40,16 +40,16 @@ def test_ntsolver():
 
 def test_ntsolver_initial_point_is_solution():
     solver = NTSolver(objective, gradient, hessian)
-    for max_iter in [0, 100]:
-        result = solver.minimize(x0=vec.copy(), max_iter=max_iter)
+    for maxiter in [0, 100]:
+        result = solver.minimize(x0=vec.copy(), maxiter=maxiter)
         assert result.success
         assert result.niter == 0
         assert np.allclose(result.x, vec)
 
 
-def test_ntsolver_max_iter_zero_not_converged():
+def test_ntsolver_maxiter_zero_not_converged():
     solver = NTSolver(objective, gradient, hessian)
-    result = solver.minimize(x0=np.zeros(5), max_iter=0)
+    result = solver.minimize(x0=np.zeros(5), maxiter=0)
     assert not result.success
     assert result.niter == 0
     assert np.allclose(result.x, 0.0)
@@ -100,7 +100,7 @@ def test_ntsolver_update_params() -> None:
     assert np.allclose(x_next, x + step * 3.0 * dx)
 
     # an ascent direction, the step stops at the lower bound
-    step, x_next = solver._update_params(x, -dx, a_lb=0.5)
+    step, x_next = solver._update_params(x, -dx, step_lb=0.5)
     assert step >= 0.5
     assert step * 0.9 < 0.5
     assert np.allclose(x_next, x - step * dx)

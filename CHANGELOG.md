@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** the three solvers use the same names for their common
+  options. In `NTSolver.minimize` and `IPSolver.minimize`, `max_iter` is now
+  `maxiter`, and `a_init`, `a_const`, `a_scale` and `a_lb` are replaced by
+  `line_search_options` with the keys `step_init`, `step_const`,
+  `step_scale` and `step_lb`, as in `NTCGSolver.minimize`. The old names
+  raise `TypeError`.
 - Type annotations describe the interfaces more clearly: the solver
   callables and the `hess` field of the results, and the `Matrix` methods
   (`dot` and `T` are now part of the abstract class, and `solve` declares
@@ -23,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The three solvers share a base class, `msca.optim.solver.Solver`, for the
   problem functions and the progress output, and one step-size search,
   `backtrack`, instead of each having its own copy. Results are unchanged.
+
+### Fixed
+
+- The preconditioner from `LBFGSPreconBuilder` can be applied to a matrix,
+  not only to a vector, with every supported scipy version.
 
 ## [0.6.1] - 2026-12-30
 

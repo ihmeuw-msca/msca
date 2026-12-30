@@ -95,7 +95,9 @@ class NTCGSolver(Solver):
             Preconditioner builder, by default None. Either a key of
             :py:data:`~msca.optim.precon.precon_builder_map`, or a builder
             called as ``precon_builder(x_pair, g_pair)`` that returns the
-            preconditioner or None.
+            preconditioner or None. A builder object keeps what it has
+            learned, so pass a new one for each call unless the history
+            should carry over.
         precon_builder_options
             Options to create the preconditioner builder when it is given by
             name, by default None.

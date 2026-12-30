@@ -55,10 +55,10 @@ class NTSolver(Solver):
         self,
         x: NDArray,
         dx: NDArray,
-        a_init: float = 1.0,
-        a_const: float = 0.01,
-        a_scale: float = 0.9,
-        a_lb: float = 1e-3,
+        step_init: float = 1.0,
+        step_const: float = 0.01,
+        step_scale: float = 0.9,
+        step_lb: float = 1e-3,
     ) -> tuple[float, NDArray]:
         """Update parameters with line search.
 
@@ -68,14 +68,14 @@ class NTSolver(Solver):
             Current parameters.
         dx
             Search direction for the parameters.
-        a_init
+        step_init
             Initial step size, by default 1.0.
-        a_const
+        step_const
             Constant for the line search condition, the larger the harder, by
             default 0.01.
-        a_scale
+        step_scale
             Shrinkage factor for step size, by default 0.9.
-        a_lb
+        step_lb
             Lower bound of the step size when the step size is below this bound
             the line search will be terminated.
 
@@ -85,19 +85,18 @@ class NTSolver(Solver):
             The step size in the given direction and the updated parameters.
 
         """
-        a = armijo_line_search(self.grad, x, dx, a_init, a_const, a_scale, a_lb)
-        return a, x + a * dx
+        step = armijo_line_search(
+            self.grad, x, dx, step_init, step_const, step_scale, step_lb
+        )
+        return step, x + step * dx
 
     def minimize(
         self,
         x0: NDArray,
         xtol: float = 1e-8,
         gtol: float = 1e-8,
-        max_iter: int = 100,
-        a_init: float = 1.0,
-        a_const: float = 0.01,
-        a_scale: float = 0.9,
-        a_lb: float = 1e-3,
+        maxiter: int = 100,
+        line_search_options: dict | None = None,
         verbose: bool = False,
         mat_solve_method: str = "",
         mat_solve_options: dict | None = None,
@@ -112,18 +111,12 @@ class NTSolver(Solver):
             Tolerance for the differences in `x`, by default 1e-8.
         gtol
             Tolerance for the gradient, by default 1e-8.
-        max_iter
+        maxiter
             Maximum number of iterations, by default 100.
-        a_init
-            Initial step size, by default 1.0.
-        a_const
-            Constant for the line search condition, the larger the harder, by
-            default 0.01.
-        a_scale
-            Shrinkage factor for step size, by default 0.9.
-        a_lb
-            Lower bound of the step size when the step size is below this bound
-            the line search will be terminated.
+        line_search_options
+            Options for the line search, by default None. The keys are
+            ``step_init``, ``step_const``, ``step_scale`` and ``step_lb``, see
+            :py:func:`~msca.optim.line_search.base.backtrack`.
         verbose
             Indicator of if print out convergence history, by default False
         mat_solve_method
@@ -140,6 +133,7 @@ class NTSolver(Solver):
 
         # initialize the parameters
         x = x0.copy()
+        line_search_options = line_search_options or {}
         mat_solve_options = mat_solve_options or {}
 
         g = self.grad(x)
@@ -153,7 +147,7 @@ class NTSolver(Solver):
             self._print_header()
             self._print_progress(niter, self.fun(x), gnorm, xdiff, step)
 
-        while (not success) and (niter < max_iter):
+        while (not success) and (niter < maxiter):
             niter += 1
 
             # compute all directions
@@ -162,7 +156,7 @@ class NTSolver(Solver):
             )
 
             # get step size
-            step, x = self._update_params(x, dx, a_init, a_const, a_scale, a_lb)
+            step, x = self._update_params(x, dx, **line_search_options)
 
             # update f and gnorm
             g = self.grad(x)

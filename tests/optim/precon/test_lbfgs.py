@@ -99,3 +99,13 @@ def test_matvec_does_not_change_input() -> None:
     x_copy = x.copy()
     precon.matvec(x)
     assert np.array_equal(x, x_copy)
+
+
+# The operator applies to a whole matrix as well as to a vector. Older scipy
+# versions pass each column of the matrix with shape (n, 1).
+def test_apply_to_matrix() -> None:
+    builder = LBFGSPreconBuilder(rank=3)
+    for i in range(3):
+        precon = builder(*get_pairs(i))
+    by_vector = np.column_stack([precon.matvec(x) for x in np.identity(size)])
+    assert np.allclose(precon.dot(np.identity(size)), by_vector)
