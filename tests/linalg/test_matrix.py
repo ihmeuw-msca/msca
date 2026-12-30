@@ -3,6 +3,8 @@ import pytest
 from scipy.sparse import csc_matrix, csr_matrix
 
 from msca.linalg.matrix import (
+    CSCMatrix,
+    CSRMatrix,
     Matrix,
     NumpyMatrix,
     asmatrix,
@@ -82,11 +84,51 @@ def test_to_numpy(mat, matrix_class):
 
 
 @pytest.mark.parametrize(
-    "mat", [np.eye(2), csc_matrix(np.eye(2)), csr_matrix(np.eye(2))]
+    ("matrix_class", "transpose_class"),
+    [
+        (NumpyMatrix, NumpyMatrix),
+        (CSCMatrix, CSRMatrix),
+        (CSRMatrix, CSCMatrix),
+    ],
 )
-def test_asmatrix(mat):
-    mat = asmatrix(mat)
-    assert isinstance(mat, Matrix)
+def test_transpose(mat, matrix_class, transpose_class):
+    result = matrix_class(mat).T
+    assert type(result) is transpose_class
+    assert np.allclose(result.to_numpy(), mat.T)
+    assert type(result.T) is matrix_class
+    assert np.allclose(result.T.to_numpy(), mat)
+
+
+@pytest.mark.parametrize("matrix_class", matrix_classes)
+def test_repr(mat, matrix_class):
+    assert repr(matrix_class(mat)) == f"{matrix_class.__name__}(shape=(2, 2))"
+
+
+@pytest.mark.parametrize(
+    ("mat", "matrix_class"),
+    [
+        (np.eye(2), NumpyMatrix),
+        (csc_matrix(np.eye(2)), CSCMatrix),
+        (csr_matrix(np.eye(2)), CSRMatrix),
+    ],
+)
+def test_asmatrix(mat, matrix_class):
+    result = asmatrix(mat)
+    assert type(result) is matrix_class
+    assert np.allclose(result.to_numpy(), np.eye(2))
+
+
+@pytest.mark.parametrize("matrix_class", matrix_classes)
+def test_asmatrix_matrix(mat, matrix_class):
+    """A matrix is returned as it is."""
+    mat = matrix_class(mat)
+    assert asmatrix(mat) is mat
+
+
+@pytest.mark.parametrize("data", [[[1.0, 0.0], [0.0, 1.0]], 1.0, "matrix"])
+def test_asmatrix_unsupported_type(data):
+    with pytest.raises(TypeError, match="Cannot convert"):
+        asmatrix(data)
 
 
 @pytest.mark.parametrize("data", [np.ones(2), np.ones((2, 2, 2)), 1.0])

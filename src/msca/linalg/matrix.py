@@ -19,10 +19,6 @@ class Matrix(ABC):
 
     """
 
-    def __init__(self):
-        if self.ndim != 2:
-            raise ValueError("Matrix must be two dimensional.")
-
     @abstractmethod
     def scale_rows(self, x: ArrayLike) -> Matrix:
         """Scale rows of the matrix.
@@ -94,9 +90,6 @@ class NumpyMatrix(np.ndarray, Matrix):
             raise ValueError("Matrix must be two dimensional.")
         return data.view(cls)
 
-    def __init__(self, *args, **kwargs):
-        super(Matrix, self).__init__()
-
     def __array_wrap__(self, array, context=None, return_scalar=False):
         # non-2D results are plain arrays, not matrices
         if array.ndim != 2:
@@ -160,7 +153,6 @@ class NumpyMatrix(np.ndarray, Matrix):
 class CSRMatrix(sp.sparse.csr_matrix, Matrix):
     def __init__(self, *args, **kwargs):
         super(sp.sparse.csr_matrix, self).__init__(*args, **kwargs)
-        super(Matrix, self).__init__()
 
     @property
     def T(self) -> CSCMatrix:
@@ -224,7 +216,6 @@ class CSRMatrix(sp.sparse.csr_matrix, Matrix):
 class CSCMatrix(sp.sparse.csc_matrix, Matrix):
     def __init__(self, *args, **kwargs):
         super(sp.sparse.csc_matrix, self).__init__(*args, **kwargs)
-        super(Matrix, self).__init__()
 
     @property
     def T(self) -> CSRMatrix:
@@ -234,7 +225,7 @@ class CSCMatrix(sp.sparse.csc_matrix, Matrix):
         """
         return CSRMatrix(self.transpose())
 
-    def dot(self, x: ArrayLike) -> Matrix:
+    def dot(self, x: ArrayLike) -> NDArray | Matrix:
         """Dot product operator for the matrix.
 
         Parameters
@@ -260,7 +251,7 @@ class CSCMatrix(sp.sparse.csc_matrix, Matrix):
         result.data *= x[result.indices]
         return CSCMatrix(result)
 
-    def scale_cols(self, x: NDArray) -> CSRMatrix:
+    def scale_cols(self, x: NDArray) -> CSCMatrix:
         x = np.asarray(x)
         return CSCMatrix(self * sp.sparse.spdiags(x, 0, len(x), len(x)))
 
