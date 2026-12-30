@@ -115,3 +115,39 @@ def test_eval_single_unsupported_metric(sample_data):
     with pytest.raises(ValueError):
         fake = Metric("fake")
         fake._eval_single(sample_data, "obs", "pred", "weights")
+
+
+# With weights that are not all the same, the metrics are the weighted
+# versions. The errors are -1, 0, 3, 4 and the weights are 1, 2, 3, 4.
+@pytest.fixture
+def weighted_data():
+    return pd.DataFrame(
+        {
+            "obs": [1.0, 2.0, 4.0, 8.0],
+            "pred": [2.0, 2.0, 1.0, 4.0],
+            "weights": [1.0, 2.0, 3.0, 4.0],
+            "ones": [1.0, 1.0, 1.0, 1.0],
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("metric", "weighted", "unweighted"),
+    [
+        # (1 * 1 + 2 * 0 + 3 * 3 + 4 * 4) / 10 and (1 + 0 + 3 + 4) / 4
+        (Metric.MEAN_ABSOLUTE_ERROR, 2.6, 2.0),
+        # (1 * 1 + 2 * 0 + 3 * 9 + 4 * 16) / 10 and (1 + 0 + 9 + 16) / 4
+        (Metric.MEAN_SQUARED_ERROR, 9.2, 6.5),
+        (Metric.ROOT_MEAN_SQUARED_ERROR, 9.2**0.5, 6.5**0.5),
+        # relative errors are 1, 0, 3 / 4, 1 / 2
+        (Metric.MEAN_ABSOLUTE_PERCENTAGE_ERROR, 0.525, 0.5625),
+        # absolute errors 0, 1, 3, 4 have weights 2, 1, 3, 4, half of the
+        # total weight is reached at 3; without weights the median is 2
+        (Metric.MEDIAN_ABSOLUTE_ERROR, 3.0, 2.0),
+    ],
+)
+def test_eval_weighted(metric, weighted, unweighted, weighted_data):
+    result = metric.eval(weighted_data, "obs", "pred", "weights")
+    assert result == pytest.approx(weighted)
+    result = metric.eval(weighted_data, "obs", "pred", "ones")
+    assert result == pytest.approx(unweighted)
