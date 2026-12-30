@@ -3,6 +3,8 @@ from collections.abc import Callable
 import numpy as np
 from numpy.typing import NDArray
 
+from msca.optim.line_search.base import backtrack
+
 
 def armijo_line_search(
     gradient: Callable[[NDArray], NDArray],
@@ -40,18 +42,11 @@ def armijo_line_search(
         The step size in the given direction.
 
     """
-    step = step_init
-    x_next = x + step * dx
-    g_next = gradient(x_next)
-    gnorm_curr = np.max(np.abs(gradient(x)))
-    gnorm_next = np.max(np.abs(g_next))
-
-    while gnorm_next > (1 - step_const * step) * gnorm_curr:
-        if step * step_scale < step_lb:
-            break
-        step *= step_scale
-        x_next = x + step * dx
-        g_next = gradient(x_next)
-        gnorm_next = np.max(np.abs(g_next))
-
-    return step
+    return backtrack(
+        lambda step: np.max(np.abs(gradient(x + step * dx))),
+        lambda: np.max(np.abs(gradient(x))),
+        step_init,
+        step_const,
+        step_scale,
+        step_lb,
+    )

@@ -56,7 +56,8 @@ class LBFGSPreconBuilder:
         iterator = list(zip(self._s, self._y, self._r))
 
         def precon_mv(x):
-            q = x.copy()
+            # scipy may pass a column of shape (n, 1)
+            q = x.ravel().copy()
             a_deque = deque()
             for s, y, r in reversed(iterator):
                 a = r * s.dot(q)
@@ -66,7 +67,7 @@ class LBFGSPreconBuilder:
             for s, y, r in iterator:
                 b = r * y.dot(z)
                 z += (a_deque.pop() - b) * s
-            return z
+            return z.reshape(x.shape)
 
         precon = LinearOperator(
             (size, size), matvec=precon_mv, dtype=x_pair[0].dtype

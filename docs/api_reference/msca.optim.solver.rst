@@ -1,6 +1,12 @@
 msca.optim.solver
 =================
 
+.. automodule:: msca.optim.solver.base
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+
 .. automodule:: msca.optim.solver.ipsolver
    :members:
    :undoc-members:

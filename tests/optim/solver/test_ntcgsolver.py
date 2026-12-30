@@ -133,3 +133,51 @@ def test_ntcgsolver_verbose(capsys) -> None:
 
     solver.minimize(x0=np.zeros(5))
     assert capsys.readouterr().out == ""
+
+
+# The line search and the preconditioner builder can be given as objects,
+# with the same result as their names.
+def test_ntcgsolver_line_search_function() -> None:
+    from msca.optim.line_search import armijo_line_search
+
+    solver = NTCGSolver(objective, gradient, hessian)
+    options = {"gtol": 1e-10, "xtol": 0.0, "cg_options": {"rtol": 1e-12}}
+    by_name = solver.minimize(np.zeros(5), line_search="armijo", **options)
+    by_function = solver.minimize(
+        np.zeros(5), line_search=armijo_line_search, **options
+    )
+    assert by_function.niter == by_name.niter
+    assert np.array_equal(by_function.x, by_name.x)
+
+    steps = []
+
+    def half_step(grad, x, dx, scale=0.5):
+        steps.append(scale)
+        return scale
+
+    result = solver.minimize(
+        np.zeros(5),
+        line_search=half_step,
+        line_search_options={"scale": 0.25},
+        maxiter=3,
+    )
+    assert steps == [0.25, 0.25, 0.25]
+    assert result.niter == 3
+
+
+def test_ntcgsolver_precon_builder_object() -> None:
+    from msca.optim.precon import LBFGSPreconBuilder
+
+    solver = NTCGSolver(objective, gradient, hessian)
+    options = {"gtol": 1e-10, "xtol": 0.0, "cg_maxiter": 1}
+    by_name = solver.minimize(
+        np.zeros(5),
+        precon_builder="lbfgs",
+        precon_builder_options={"rank": 3},
+        **options,
+    )
+    by_object = solver.minimize(
+        np.zeros(5), precon_builder=LBFGSPreconBuilder(rank=3), **options
+    )
+    assert by_object.niter == by_name.niter
+    assert np.array_equal(by_object.x, by_name.x)

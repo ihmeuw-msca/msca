@@ -7,6 +7,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from msca.linalg.matrix import Matrix, asmatrix
+from msca.optim.line_search import backtrack
+from msca.optim.solver.base import Solver
 
 
 @dataclass
@@ -41,7 +43,7 @@ class IPResult:
     maxcv: float
 
 
-class IPSolver:
+class IPSolver(Solver):
     """Interior point solver.
 
     Parameters
@@ -73,9 +75,7 @@ class IPSolver:
         cmat: Matrix,
         cvec: NDArray,
     ) -> None:
-        self.fun = fun
-        self.grad = grad
-        self.hess = hess
+        super().__init__(fun, grad, hess)
         self.cmat = cmat
         self.cvec = cvec
 
@@ -107,10 +107,10 @@ class IPSolver:
         p: list[NDArray],
         dp: list[NDArray],
         m: float,
-        a_init: float = 1.0,
-        a_const: float = 0.01,
-        a_scale: float = 0.9,
-        a_lb: float = 1e-3,
+        step_init: float = 1.0,
+        step_const: float = 0.01,
+        step_scale: float = 0.9,
+        step_lb: float = 1e-3,
     ) -> tuple[float, list[NDArray]]:
         """Update parameters with line search.
 
@@ -123,14 +123,14 @@ class IPSolver:
             A list of direction for the parameters.
         m
             Interior point method barrier variable.
-        a_init
+        step_init
             Initial step size, by default 1.0.
-        a_const
+        step_const
             Constant for the line search condition, the larger the harder, by
             default 0.01.
-        a_scale
+        step_scale
             Shrinkage factor for step size, by default 0.9.
-        a_lb
+        step_lb
             Lower bound of the step size when the step size is below this bound
             the line search will be terminated.
 
@@ -140,32 +140,29 @@ class IPSolver:
             The step size in the given direction and the updated parameters.
 
         """
-        a = a_init
+        a = step_init
         for i in [1, 2]:
             indices = dp[i] < 0.0
             if not any(indices):
                 continue
             a = 0.99 * np.minimum(a, np.min(-p[i][indices] / dp[i][indices]))
 
-        f_curr = self.get_kkt(p, m)
-        p_next = [v.copy() for v in p]
-        for i in range(len(p)):
-            p_next[i] += a * dp[i]
-        f_next = self.get_kkt(p_next, m)
-        gnorm_curr = np.max(np.abs(np.hstack(f_curr)))
-        gnorm_next = np.max(np.abs(np.hstack(f_next)))
+        def step_to(a: float) -> list[NDArray]:
+            return [v + a * dv for v, dv in zip(p, dp)]
 
-        while gnorm_next > (1 - a_const * a) * gnorm_curr:
-            if a * a_scale < a_lb:
-                break
-            a *= a_scale
-            p_next = [v.copy() for v in p]
-            for i in range(len(p)):
-                p_next[i] += a * dp[i]
-            f_next = self.get_kkt(p_next, m)
-            gnorm_next = np.max(np.abs(np.hstack(f_next)))
+        def kkt_norm(q: list[NDArray]) -> float:
+            return np.max(np.abs(np.hstack(self.get_kkt(q, m))))
 
-        return a, p_next
+        gnorm_curr = kkt_norm(p)
+        a = backtrack(
+            lambda a: kkt_norm(step_to(a)),
+            lambda: gnorm_curr,
+            a,
+            step_const,
+            step_scale,
+            step_lb,
+        )
+        return a, step_to(a)
 
     def minimize(
         self,
@@ -173,14 +170,11 @@ class IPSolver:
         xtol: float = 1e-8,
         gtol: float = 1e-8,
         mtol: float = 1e-6,
-        max_iter: int = 100,
+        maxiter: int = 100,
         m_init: float = 1.0,
         m_freq: int = 5,
         m_scale: float = 0.5,
-        a_init: float = 1.0,
-        a_const: float = 0.01,
-        a_scale: float = 0.9,
-        a_lb: float = 1e-3,
+        line_search_options: dict | None = None,
         verbose: bool = False,
         mat_solve_method: str = "",
         mat_solve_options: dict | None = None,
@@ -197,24 +191,18 @@ class IPSolver:
             Tolerance for the KKT system, by default 1e-8.
         mtol
             Tolerance for the log barrier parameter m, by default 1e-6.
-        max_iter
-            Maximm number of iterations, by default 100.
+        maxiter
+            Maximum number of iterations, by default 100.
         m_init
             Initial interior point bairrier parameter, by default 1.0.
         m_freq
             Parameter m updating frequency, by default 5.
         m_scale
             Shrinkage factor for m updates, by default 0.5
-        a_init
-            Initial step size, by default 1.0.
-        a_const
-            Constant for the line search condition, the larger the harder, by
-            default 0.01.
-        a_scale
-            Shrinkage factor for step size, by default 0.9.
-        a_lb
-            Lower bound of the step size when the step size is below this bound
-            the line search will be terminated.
+        line_search_options
+            Options for the line search, by default None. The keys are
+            ``step_init``, ``step_const``, ``step_scale`` and ``step_lb``, see
+            :py:func:`~msca.optim.line_search.base.backtrack`.
         verbose
             Indicator of if print out convergence history, by default False
         mat_solve_method
@@ -235,6 +223,7 @@ class IPSolver:
             np.ones(self.cvec.size),
             np.ones(self.cvec.size),
         ]
+        line_search_options = line_search_options or {}
         mat_solve_options = mat_solve_options or {}
 
         m = m_init
@@ -246,13 +235,12 @@ class IPSolver:
         success = gnorm <= gtol and m <= mtol
 
         if verbose:
-            fun = self.fun(p[0])
-            print(f"{type(self).__name__}:")
-            print(
-                f"{niter=:3d}, {fun=:.2e}, {gnorm=:.2e}, {xdiff=:.2e}, {step=:.2e}, {m=:.2e}"
+            self._print_header()
+            self._print_progress(
+                niter, self.fun(p[0]), gnorm, xdiff, step, f"{m=:.2e}"
             )
 
-        while (not success) and (niter < max_iter):
+        while (not success) and (niter < maxiter):
             niter += 1
 
             # cache convenient variables
@@ -272,9 +260,7 @@ class IPSolver:
             dp = [dx, ds, dv]
 
             # get step size
-            step, p = self._update_params(
-                p, dp, m, a_init, a_const, a_scale, a_lb
-            )
+            step, p = self._update_params(p, dp, m, **line_search_options)
 
             # update m
             if niter % m_freq == 0:
@@ -286,9 +272,8 @@ class IPSolver:
             xdiff = step * np.max(np.abs(dp[0]))
 
             if verbose:
-                fun = self.fun(p[0])
-                print(
-                    f"{niter=:3d}, {fun=:.2e}, {gnorm=:.2e}, {xdiff=:.2e}, {step=:.2e}, {m=:.2e}"
+                self._print_progress(
+                    niter, self.fun(p[0]), gnorm, xdiff, step, f"{m=:.2e}"
                 )
             success = (gnorm <= gtol or xdiff <= xtol) and (m <= mtol)
 

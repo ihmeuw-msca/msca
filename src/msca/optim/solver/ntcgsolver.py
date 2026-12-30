@@ -10,6 +10,7 @@ from scipy.sparse.linalg import LinearOperator, cg
 from msca.linalg.matrix import Matrix
 from msca.optim.line_search import line_search_map
 from msca.optim.precon import precon_builder_map
+from msca.optim.solver.base import Solver
 
 
 @dataclass
@@ -41,7 +42,7 @@ class NTCGResult:
     niter: int
 
 
-class NTCGSolver:
+class NTCGSolver(Solver):
     """Newton CG's solver.
 
     Parameters
@@ -55,25 +56,15 @@ class NTCGSolver:
 
     """
 
-    def __init__(
-        self,
-        fun: Callable[[NDArray], float],
-        grad: Callable[[NDArray], NDArray],
-        hess: Callable[[NDArray], Matrix | LinearOperator],
-    ) -> None:
-        self.fun = fun
-        self.grad = grad
-        self.hess = hess
-
     def minimize(
         self,
         x0: NDArray,
         xtol: float = 1e-8,
         gtol: float = 1e-8,
         maxiter: int = 100,
-        line_search: str = "armijo",
+        line_search: str | Callable[..., float] = "armijo",
         line_search_options: dict | None = None,
-        precon_builder: str | None = None,
+        precon_builder: str | Callable | None = None,
         precon_builder_options: dict | None = None,
         cg_maxiter_init: int | None = None,
         cg_maxiter_incr: int = 0,
@@ -94,16 +85,22 @@ class NTCGSolver:
         maxiter
             Maximum number of iterations, by default 100.
         line_search
-            Line search method, a key of
-            :py:data:`~msca.optim.line_search.line_search_map`, by default
-            "armijo".
+            Line search method, by default "armijo". Either a key of
+            :py:data:`~msca.optim.line_search.line_search_map`, or a function
+            called as ``line_search(grad, x, dx, **line_search_options)``
+            that returns the step size.
         line_search_options
             Options for the line search method, by default None.
         precon_builder
-            Preconditioner builder, a key of
-            :py:data:`~msca.optim.precon.precon_builder_map`, by default None.
+            Preconditioner builder, by default None. Either a key of
+            :py:data:`~msca.optim.precon.precon_builder_map`, or a builder
+            called as ``precon_builder(x_pair, g_pair)`` that returns the
+            preconditioner or None. A builder object keeps what it has
+            learned, so pass a new one for each call unless the history
+            should carry over.
         precon_builder_options
-            Options for the preconditioner builder, by default None.
+            Options to create the preconditioner builder when it is given by
+            name, by default None.
         cg_maxiter_init
             Initial maximum number of CG iterations, by default None. If it is
             None, solver will try to use cg_maxiter as a constant cap of number
@@ -129,10 +126,12 @@ class NTCGSolver:
 
         # initialize the parameters
         x = x0.copy()
-        line_search_fun = line_search_map[line_search]
+        line_search_fun = line_search
+        if isinstance(line_search, str):
+            line_search_fun = line_search_map[line_search]
         line_search_options = line_search_options or {}
-        builder = None
-        if precon_builder is not None:
+        builder = precon_builder
+        if isinstance(precon_builder, str):
             builder = precon_builder_map[precon_builder](
                 **(precon_builder_options or {})
             )
@@ -160,11 +159,8 @@ class NTCGSolver:
         g_pair = deque([g], maxlen=2)
 
         if verbose:
-            fun = self.fun(x)
-            print(f"{type(self).__name__}:")
-            print(
-                f"{niter=:3d}, {fun=:.2e}, {gnorm=:.2e}, {xdiff=:.2e}, {step=:.2e}"
-            )
+            self._print_header()
+            self._print_progress(niter, self.fun(x), gnorm, xdiff, step)
 
         while (not success) and (not failure) and (niter < maxiter):
             niter += 1
@@ -197,9 +193,8 @@ class NTCGSolver:
 
             fun = self.fun(x)
             if verbose:
-                print(
-                    f"{niter=:3d}, {fun=:.2e}, {gnorm=:.2e}, {xdiff=:.2e}, "
-                    f"{step=:.2e}, cg_iter={cg_info['iter']}"
+                self._print_progress(
+                    niter, fun, gnorm, xdiff, step, f"cg_iter={cg_info['iter']}"
                 )
             success = gnorm <= gtol or xdiff <= xtol
             failure = not (
