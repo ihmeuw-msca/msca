@@ -1,6 +1,12 @@
 import numpy as np
 import pytest
-from scipy.sparse import csc_matrix, csr_matrix
+from scipy.sparse import (
+    coo_array,
+    csc_array,
+    csc_matrix,
+    csr_array,
+    csr_matrix,
+)
 
 from msca.linalg.matrix import (
     CSCMatrix,
@@ -110,12 +116,29 @@ def test_repr(mat, matrix_class):
         (np.eye(2), NumpyMatrix),
         (csc_matrix(np.eye(2)), CSCMatrix),
         (csr_matrix(np.eye(2)), CSRMatrix),
+        (csc_array(np.eye(2)), CSCMatrix),
+        (csr_array(np.eye(2)), CSRMatrix),
     ],
 )
 def test_asmatrix(mat, matrix_class):
     result = asmatrix(mat)
     assert type(result) is matrix_class
     assert np.allclose(result.to_numpy(), np.eye(2))
+
+
+@pytest.mark.parametrize("sparse_array", [csc_array, csr_array])
+def test_asmatrix_sparse_array(mat, sparse_array):
+    """A matrix from a sparse array works the same as the one from a sparse
+    matrix, including the matrix product with ``*``."""
+    result = asmatrix(sparse_array(mat))
+    x = np.array([1.0, 2.0])
+    assert np.allclose(result.dot(x), mat.dot(x))
+    assert np.allclose(result.dot(mat).to_numpy(), mat.dot(mat))
+    assert np.allclose((result * result).toarray(), mat.dot(mat))
+    assert np.allclose(result.T.to_numpy(), mat.T)
+    assert np.allclose(result.scale_rows(x).to_numpy(), x[:, None] * mat)
+    assert np.allclose(result.scale_cols(x).to_numpy(), mat * x)
+    assert np.allclose(result.solve(x), np.linalg.solve(mat, x))
 
 
 @pytest.mark.parametrize("matrix_class", matrix_classes)
@@ -125,10 +148,19 @@ def test_asmatrix_matrix(mat, matrix_class):
     assert asmatrix(mat) is mat
 
 
-@pytest.mark.parametrize("data", [[[1.0, 0.0], [0.0, 1.0]], 1.0, "matrix"])
+@pytest.mark.parametrize(
+    "data",
+    [[[1.0, 0.0], [0.0, 1.0]], 1.0, "matrix", coo_array(np.eye(2))],
+)
 def test_asmatrix_unsupported_type(data):
     with pytest.raises(TypeError, match="Cannot convert"):
         asmatrix(data)
+
+
+@pytest.mark.parametrize("convert", [asmatrix, CSRMatrix, CSCMatrix])
+def test_sparse_matrix_not_two_dimensional(convert):
+    with pytest.raises(ValueError, match="two dimensional"):
+        convert(csr_array(np.ones(3)))
 
 
 @pytest.mark.parametrize("data", [np.ones(2), np.ones((2, 2, 2)), 1.0])
@@ -148,6 +180,21 @@ def test_numpy_matrix_not_two_dimensional(data):
         lambda mat: mat[0],
         lambda mat: mat[:, 0],
         lambda mat: mat[None],
+        lambda mat: mat.ravel(),
+        lambda mat: mat.flatten(),
+        lambda mat: mat.reshape(4),
+        lambda mat: mat.reshape(1, 2, 2),
+        lambda mat: mat.diagonal(),
+        lambda mat: mat.take([0, 1]),
+        lambda mat: mat.compress([True, False, True]),
+        lambda mat: mat.repeat(2),
+        lambda mat: np.dot(mat, np.ones(2)),
+        lambda mat: np.inner(mat, np.ones(2)),
+        lambda mat: np.ravel(mat),
+        lambda mat: np.diag(mat),
+        lambda mat: np.reshape(mat, 4),
+        lambda mat: np.expand_dims(mat, 0),
+        lambda mat: np.sort(mat, axis=None),
     ],
 )
 def test_numpy_matrix_non_matrix_result(mat, operation):
@@ -177,6 +224,10 @@ def test_numpy_matrix_scalar_result(mat, operation):
         lambda mat: mat.T,
         lambda mat: mat[:1],
         lambda mat: mat.sum(axis=0, keepdims=True),
+        lambda mat: mat.reshape(1, 4),
+        lambda mat: mat.take([0, 1], axis=1),
+        lambda mat: mat.repeat(2, axis=0),
+        lambda mat: np.dot(mat, mat),
     ],
 )
 def test_numpy_matrix_matrix_result(mat, operation):
@@ -184,3 +235,19 @@ def test_numpy_matrix_matrix_result(mat, operation):
     result = operation(NumpyMatrix(mat))
     assert isinstance(result, NumpyMatrix)
     assert np.allclose(result.to_numpy(), operation(mat))
+
+
+def test_numpy_matrix_function_with_many_results(mat):
+    """Each result of a numpy function is a matrix only when it is two
+    dimensional."""
+    sym = NumpyMatrix(mat + mat.T)
+    result = np.linalg.eigh(sym)
+    expected = np.linalg.eigh(mat + mat.T)
+    assert type(result) is type(expected)
+    assert type(result.eigenvalues) is np.ndarray
+    assert isinstance(result.eigenvectors, NumpyMatrix)
+    assert np.allclose(result.eigenvalues, expected.eigenvalues)
+
+    parts = np.split(NumpyMatrix(mat), 2, axis=1)
+    assert isinstance(parts, list)
+    assert all(isinstance(part, NumpyMatrix) for part in parts)

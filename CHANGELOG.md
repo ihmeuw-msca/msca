@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `asmatrix` accepts scipy sparse arrays: a `csc_array` is converted to
+  `CSCMatrix` and a `csr_array` to `CSRMatrix`.
+
 ### Fixed
+
+- `NumpyMatrix` methods `ravel`, `flatten`, `reshape`, `diagonal`, `take`,
+  `compress` and `repeat`, and numpy functions such as `np.dot` and
+  `np.ravel`, returned a `NumpyMatrix` that was not two dimensional. They now
+  return a plain numpy array unless the result is two dimensional.
+- `CSRMatrix` and `CSCMatrix` raise `ValueError` for a sparse array that is
+  not two dimensional.
 
 - `IPSolver.minimize` raised `AttributeError` when the hessian was dense and
   the constraint matrix sparse, or the reverse. The two can now be dense or

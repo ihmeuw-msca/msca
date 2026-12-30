@@ -83,6 +83,37 @@ class Matrix(ABC):
         """
 
 
+def _plain_if_not_2d(result: Any) -> Any:
+    """Turn :py:class:`NumpyMatrix` results that are not two dimensional into
+    plain numpy arrays, including the ones inside of a tuple or a list.
+
+    """
+    if isinstance(result, NumpyMatrix) and result.ndim != 2:
+        return np.asarray(result)
+    if isinstance(result, tuple | list):
+        items = map(_plain_if_not_2d, result)
+        if hasattr(result, "_make"):  # named tuple, e.g. from np.linalg.eigh
+            return result._make(items)
+        return type(result)(items)
+    return result
+
+
+def _plain_if_not_2d_method(name: str) -> Any:
+    method = getattr(np.ndarray, name)
+
+    def wrapper(self, *args, **kwargs):
+        return _plain_if_not_2d(method(self, *args, **kwargs))
+
+    wrapper.__name__ = name
+    wrapper.__doc__ = method.__doc__
+    return wrapper
+
+
+def _check_sparse_ndim(args: tuple) -> None:
+    if args and sp.sparse.issparse(args[0]) and args[0].ndim != 2:
+        raise ValueError("Matrix must be two dimensional.")
+
+
 class NumpyMatrix(np.ndarray, Matrix):
     def __new__(cls, *args, **kwargs):
         data = np.asarray(*args, **kwargs)
@@ -97,11 +128,21 @@ class NumpyMatrix(np.ndarray, Matrix):
             return array[()] if return_scalar else array
         return np.asarray(array).view(type(self))
 
+    def __array_function__(self, func, types, args, kwargs):
+        # same as above, for numpy functions like np.dot and np.ravel
+        result = super().__array_function__(func, types, args, kwargs)
+        return _plain_if_not_2d(result)
+
     def __getitem__(self, key):
-        result = super().__getitem__(key)
-        if isinstance(result, np.ndarray) and result.ndim != 2:
-            return np.asarray(result)
-        return result
+        return _plain_if_not_2d(super().__getitem__(key))
+
+    compress = _plain_if_not_2d_method("compress")
+    diagonal = _plain_if_not_2d_method("diagonal")
+    flatten = _plain_if_not_2d_method("flatten")
+    ravel = _plain_if_not_2d_method("ravel")
+    repeat = _plain_if_not_2d_method("repeat")
+    reshape = _plain_if_not_2d_method("reshape")
+    take = _plain_if_not_2d_method("take")
 
     def dot(self, x: ArrayLike) -> NDArray | Matrix:
         """Dot product operator for the matrix.
@@ -118,10 +159,7 @@ class NumpyMatrix(np.ndarray, Matrix):
             be an instance of the :py:class:`Matrix` class.
 
         """
-        result = np.dot(self, x)
-        if result.ndim == 1:
-            return np.asarray(result)
-        return result
+        return np.dot(self, x)
 
     def scale_rows(self, x: ArrayLike) -> NumpyMatrix:
         return np.asarray(x)[:, np.newaxis] * self
@@ -152,6 +190,7 @@ class NumpyMatrix(np.ndarray, Matrix):
 
 class CSRMatrix(sp.sparse.csr_matrix, Matrix):
     def __init__(self, *args, **kwargs):
+        _check_sparse_ndim(args)
         super(sp.sparse.csr_matrix, self).__init__(*args, **kwargs)
 
     @property
@@ -215,6 +254,7 @@ class CSRMatrix(sp.sparse.csr_matrix, Matrix):
 
 class CSCMatrix(sp.sparse.csc_matrix, Matrix):
     def __init__(self, *args, **kwargs):
+        _check_sparse_ndim(args)
         super(sp.sparse.csc_matrix, self).__init__(*args, **kwargs)
 
     @property
@@ -288,10 +328,14 @@ matrix_classes: tuple[type, ...] = (
 """
 
 matrix_class_dict: dict[type, type] = {
-    matrix_class.__base__: matrix_class for matrix_class in matrix_classes
+    np.ndarray: NumpyMatrix,
+    sp.sparse.csc_matrix: CSCMatrix,
+    sp.sparse.csr_matrix: CSRMatrix,
+    sp.sparse.csc_array: CSCMatrix,
+    sp.sparse.csr_array: CSRMatrix,
 }
-"""Matrix classes organize in a dictionary, with key as their parent class and
-value as the matrix class.
+"""Matrix classes organize in a dictionary, with key as the type of the data
+and value as the matrix class it is converted to.
 
 :meta hide-value:
 
@@ -306,12 +350,17 @@ def asmatrix(data: Any) -> Matrix:
     data
         Given data, it should be compatible with the matrix classes. If data is
         an instance of :py:class:`Matrix` already, it will be returned as it is.
+        A numpy array is converted to :py:class:`NumpyMatrix`, a scipy
+        ``csc_matrix`` or ``csc_array`` to :py:class:`CSCMatrix`, and a scipy
+        ``csr_matrix`` or ``csr_array`` to :py:class:`CSRMatrix`.
 
     Raises
     ------
     TypeError
         Raised when the type of the data is not compatible with the matrix
         classes.
+    ValueError
+        Raised when the data is not two dimensional.
 
     Returns
     -------
