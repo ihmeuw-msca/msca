@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Version menu in the sidebar of the documentation site.
+- `docs` workflow that can be started by hand to rebuild the documentation
+  site without a release.
+
+### Changed
+
+- The documentation site builds the latest patch release of every minor
+  series found in the git tags; `docs/meta.toml` is removed.
 
 ### Removed
 
