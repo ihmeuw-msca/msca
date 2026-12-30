@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Version menu in the sidebar of the documentation site.
+- `docs` workflow that can be started by hand to rebuild the documentation
+  site without a release.
+
+### Changed
+
+- The documentation site builds the latest patch release of every minor
+  series found in the git tags; `docs/meta.toml` is removed.
+
+### Removed
+
+- Wheels for Intel macOS (x86_64) are no longer built; installing on an
+  Intel Mac builds from the source distribution and needs a C compiler.
+
 ## [0.5.2] - 2026-12-29
 
 ### Fixed

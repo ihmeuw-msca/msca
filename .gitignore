@@ -133,3 +133,6 @@ notebooks/*
 
 # cython
 *.c
+
+# documentation site built by docs/build.py
+docs/pages/

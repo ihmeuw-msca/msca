@@ -17,8 +17,8 @@ jobs:
       matrix:
         # cibuildwheel can only build wheels for the OS it runs on, so each
         # platform needs its own runner. macos-latest is arm64 (Apple
-        # Silicon); macos-15-intel is x86_64 (Intel), supported until fall 2027.
-        os: [ubuntu-latest, macos-15-intel, macos-latest, windows-latest]
+        # Silicon); Intel macOS is not built and installs from the sdist.
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
     - uses: actions/checkout@v7
     - name: Build wheels
@@ -61,8 +61,7 @@ jobs:
     steps:
     - uses: actions/download-artifact@v8
       with:
-        # Only the build artifacts; the docs job also uploads a
-        # github-pages artifact that must not end up in dist.
+        # Only the wheels and the sdist.
         pattern: dist-*
         path: dist
         merge-multiple: true
@@ -74,34 +73,3 @@ jobs:
         skip-existing: true
         user: __token__
         password: ${{ secrets.PYPI_API_TOKEN }}
-
-  docs:
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    steps:
-      - uses: actions/checkout@v7
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - name: Install dependencies
-        # editable, so each tag checked out by docs/build.py is documented
-        # from its own source
-        run: python -m pip install -e .[docs] --upgrade pip
-      - name: Generate API docs & Build sphinx documentation
-        run: |
-          git fetch --tags
-          cd docs
-          python build.py
-          cd ..
-      - name: Setup Pages
-        uses: actions/configure-pages@v6
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: './docs/pages'
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
