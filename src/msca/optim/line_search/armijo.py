@@ -17,11 +17,12 @@ def armijo_line_search(
 
     Parameters
     ----------
+    gradient
+        Gradient function of the objective.
     x
-        A list a parameters, including x, s, and v, where s is the slackness
-        variable and v is the dual variable for the constraints.
+        Current parameters.
     dx
-        A list of direction for the parameters.
+        Search direction for the parameters.
     step_init
         Initial step size, by default 1.0.
     step_const

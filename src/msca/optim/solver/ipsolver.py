@@ -130,8 +130,8 @@ class IPSolver:
 
         Returns
         -------
-        float
-            The step size in the given direction.
+        tuple[float, list[NDArray]]
+            The step size in the given direction and the updated parameters.
 
         """
         a = a_init
@@ -178,7 +178,7 @@ class IPSolver:
         verbose: bool = False,
         mat_solve_method: str = "",
         mat_solve_options: dict | None = None,
-    ) -> NDArray:
+    ) -> IPResult:
         """Minimize optimization objective over constraints.
 
         Parameters
@@ -198,7 +198,7 @@ class IPSolver:
         m_freq
             Parameter m updating frequency, by default 5.
         m_scale
-            Shrinkage factor for m updates, by default 0.1
+            Shrinkage factor for m updates, by default 0.5
         a_init
             Initial step size, by default 1.0.
         a_const
@@ -237,7 +237,7 @@ class IPSolver:
         xdiff = 1.0
         step = 1.0
         niter = 0
-        success = False
+        success = gnorm <= gtol and m <= mtol
 
         if verbose:
             fun = self.fun(p[0])
