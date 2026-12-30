@@ -55,22 +55,21 @@ class NTSolver:
 
     def _update_params(
         self,
-        x: list[NDArray],
-        dx: list[NDArray],
+        x: NDArray,
+        dx: NDArray,
         a_init: float = 1.0,
         a_const: float = 0.01,
         a_scale: float = 0.9,
         a_lb: float = 1e-3,
-    ) -> tuple[float, list[NDArray]]:
+    ) -> tuple[float, NDArray]:
         """Update parameters with line search.
 
         Parameters
         ----------
         x
-            A list a parameters, including x, s, and v, where s is the slackness
-            variable and v is the dual variable for the constraints.
+            Current parameters.
         dx
-            A list of direction for the parameters.
+            Search direction for the parameters.
         a_init
             Initial step size, by default 1.0.
         a_const
@@ -84,8 +83,8 @@ class NTSolver:
 
         Returns
         -------
-        float
-            The step size in the given direction.
+        tuple[float, NDArray]
+            The step size in the given direction and the updated parameters.
 
         """
         a = a_init
@@ -117,7 +116,7 @@ class NTSolver:
         verbose: bool = False,
         mat_solve_method: str = "",
         mat_solve_options: dict | None = None,
-    ) -> NDArray:
+    ) -> NTResult:
         """Minimize optimization objective over constraints.
 
         Parameters
@@ -127,7 +126,7 @@ class NTSolver:
         xtol
             Tolerance for the differences in `x`, by default 1e-8.
         gtol
-            Tolerance for the KKT system, by default 1e-8.
+            Tolerance for the gradient, by default 1e-8.
         max_iter
             Maximum number of iterations, by default 100.
         a_init

@@ -74,7 +74,7 @@ class NTCGSolver:
         cg_maxiter: int | None = None,
         cg_options: dict | None = None,
         verbose: bool = False,
-    ) -> NDArray:
+    ) -> NTCGResult:
         """Minimize optimization objective over constraints.
 
         Parameters
@@ -84,7 +84,7 @@ class NTCGSolver:
         xtol
             Tolerance for the differences in `x`, by default 1e-8.
         gtol
-            Tolerance for the KKT system, by default 1e-8.
+            Tolerance for the gradient, by default 1e-8.
         maxiter
             Maximum number of iterations, by default 100.
         line_search
@@ -160,7 +160,7 @@ class NTCGSolver:
             niter += 1
 
             # compute all directions
-            cg_info = dict(iter=0)
+            cg_info = {"iter": 0}
 
             def cg_iter_counter(xk, cg_info):
                 cg_info["iter"] += 1
