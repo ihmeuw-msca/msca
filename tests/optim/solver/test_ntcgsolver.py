@@ -62,3 +62,74 @@ def test_ntcgsolver_maxiter_zero_not_converged():
     assert not result.success
     assert result.niter == 0
     assert np.allclose(result.x, 0.0)
+
+
+# The cap of the number of CG iterations starts from cg_maxiter_init, and
+# increases by cg_maxiter_incr after each iteration until it reaches
+# cg_maxiter. Without cg_maxiter_init the cap is cg_maxiter in all iterations.
+@pytest.mark.parametrize(
+    ("cg_maxiter_init", "cg_maxiter_incr", "cg_maxiter", "expected"),
+    [
+        (None, 0, None, [None, None, None, None]),
+        (None, 3, 2, [2, 2, 2, 2]),
+        (1, 0, None, [1, 1, 1, 1]),
+        (2, 1, None, [2, 3, 4, 5]),
+        (1, 2, 4, [1, 3, 4, 4]),
+    ],
+)
+def test_ntcgsolver_cg_maxiter(
+    monkeypatch, cg_maxiter_init, cg_maxiter_incr, cg_maxiter, expected
+) -> None:
+    from msca.optim.solver import ntcgsolver
+
+    cg_maxiters = []
+
+    def cg(hess, vec, **kwargs):
+        cg_maxiters.append(kwargs["maxiter"])
+        # not the solution, so that the solver keeps iterating
+        return 1e-3 * vec, 0
+
+    monkeypatch.setattr(ntcgsolver, "cg", cg)
+
+    solver = NTCGSolver(objective, gradient, hessian)
+    result = solver.minimize(
+        x0=np.zeros(5),
+        maxiter=4,
+        cg_maxiter_init=cg_maxiter_init,
+        cg_maxiter_incr=cg_maxiter_incr,
+        cg_maxiter=cg_maxiter,
+    )
+    assert result.niter == 4
+    assert cg_maxiters == expected
+
+
+def test_ntcgsolver_line_search_options() -> None:
+    solver = NTCGSolver(objective, gradient, hessian)
+    result = solver.minimize(
+        x0=np.zeros(5),
+        maxiter=1,
+        line_search_options={"step_init": 0.5},
+        cg_options={"rtol": 1e-12},
+    )
+    assert np.allclose(result.x, 0.5 * sol)
+
+
+# The solver stops when the objective is not finite.
+def test_ntcgsolver_not_finite() -> None:
+    solver = NTCGSolver(lambda x: np.nan, gradient, hessian)
+    result = solver.minimize(x0=np.zeros(5), cg_maxiter=1)
+    assert not result.success
+    assert result.niter == 1
+
+
+def test_ntcgsolver_verbose(capsys) -> None:
+    solver = NTCGSolver(objective, gradient, hessian)
+    result = solver.minimize(x0=np.zeros(5), verbose=True)
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "NTCGSolver:"
+    assert len(lines) == result.niter + 2
+    assert lines[1].startswith("niter=  0")
+    assert all("cg_iter=" in line for line in lines[2:])
+
+    solver.minimize(x0=np.zeros(5))
+    assert capsys.readouterr().out == ""
