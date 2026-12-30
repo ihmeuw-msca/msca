@@ -22,11 +22,11 @@ classifiers = [
     "Natural Language :: English",
 ]
 dependencies = [
-    "numpy",
-    "scipy",
-    "pydantic",
-    "scikit-learn",
-    "pandas",
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "pydantic>=2.6",
+    "scikit-learn>=1.5",
+    "pandas>=2.2.2",
 ]
 
 [project.optional-dependencies]
@@ -35,3 +35,5 @@ docs = ["sphinx", "sphinx-autodoc-typehints", "furo"]
 
 [project.urls]
 github = "https://github.com/ihmeuw-msca/msca"
+documentation = "https://ihmeuw-msca.github.io/msca"
+changelog = "https://github.com/ihmeuw-msca/msca/blob/main/CHANGELOG.md"

@@ -142,12 +142,27 @@ def weighted_data():
         # relative errors are 1, 0, 3 / 4, 1 / 2
         (Metric.MEAN_ABSOLUTE_PERCENTAGE_ERROR, 0.525, 0.5625),
         # absolute errors 0, 1, 3, 4 have weights 2, 1, 3, 4, half of the
-        # total weight is reached at 3; without weights the median is 2
-        (Metric.MEDIAN_ABSOLUTE_ERROR, 3.0, 2.0),
+        # total weight is reached at 3
+        (Metric.MEDIAN_ABSOLUTE_ERROR, 3.0, None),
     ],
 )
 def test_eval_weighted(metric, weighted, unweighted, weighted_data):
     result = metric.eval(weighted_data, "obs", "pred", "weights")
     assert result == pytest.approx(weighted)
-    result = metric.eval(weighted_data, "obs", "pred", "ones")
-    assert result == pytest.approx(unweighted)
+    if unweighted is not None:
+        result = metric.eval(weighted_data, "obs", "pred", "ones")
+        assert result == pytest.approx(unweighted)
+
+
+# With equal weights and an odd number of rows the median is the middle
+# value. For an even number of rows the result depends on the version of
+# scikit-learn: the lower of the two middle values before 1.8, their average
+# from 1.8.
+def test_eval_median_equal_weights(weighted_data):
+    data = weighted_data.iloc[:3]
+    result = Metric.MEDIAN_ABSOLUTE_ERROR.eval(data, "obs", "pred", "ones")
+    assert result == pytest.approx(1.0)
+    result = Metric.MEDIAN_ABSOLUTE_ERROR.eval(
+        weighted_data, "obs", "pred", "ones"
+    )
+    assert result in (pytest.approx(1.0), pytest.approx(2.0))

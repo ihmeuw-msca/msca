@@ -88,11 +88,14 @@ class NTCGSolver:
         maxiter
             Maximum number of iterations, by default 100.
         line_search
-            Line search method, by default "armijo".
+            Line search method, a key of
+            :py:data:`~msca.optim.line_search.line_search_map`, by default
+            "armijo".
         line_search_options
             Options for the line search method, by default None.
         precon_builder
-            Preconditioner builder, by default None.
+            Preconditioner builder, a key of
+            :py:data:`~msca.optim.precon.precon_builder_map`, by default None.
         precon_builder_options
             Options for the preconditioner builder, by default None.
         cg_maxiter_init

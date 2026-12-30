@@ -12,10 +12,25 @@ class Matrix(ABC):
     """A matrix wrapper class that unifies the interfaces for different types
     of array.
 
+    Implemented by :py:class:`NumpyMatrix` (dense), :py:class:`CSRMatrix` and
+    :py:class:`CSCMatrix` (sparse); use :py:func:`asmatrix` to convert. All
+    provide ``dot``, ``scale_rows``, ``scale_cols``, ``solve``, ``T`` and
+    ``to_numpy``.
+
     Raises
     ------
     ValueError
         Raised when the number of dimension is not two.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from msca.linalg import asmatrix
+    >>> mat = asmatrix(np.diag([1.0, 2.0]))
+    >>> mat.dot(np.ones(2))
+    array([1., 2.])
+    >>> mat.solve(np.ones(2))
+    array([1. , 0.5])
 
     """
 
@@ -115,6 +130,9 @@ def _check_sparse_ndim(args: tuple) -> None:
 
 
 class NumpyMatrix(np.ndarray, Matrix):
+    """Dense matrix. Works like a numpy array, except that results that are
+    not two dimensional are plain numpy arrays."""
+
     def __new__(cls, *args, **kwargs):
         data = np.asarray(*args, **kwargs)
         if data.ndim != 2:
@@ -189,6 +207,8 @@ class NumpyMatrix(np.ndarray, Matrix):
 
 
 class CSRMatrix(sp.sparse.csr_matrix, Matrix):
+    """Sparse matrix in CSR format, a ``scipy.sparse.csr_matrix``."""
+
     def __init__(self, *args, **kwargs):
         _check_sparse_ndim(args)
         super(sp.sparse.csr_matrix, self).__init__(*args, **kwargs)
@@ -253,6 +273,8 @@ class CSRMatrix(sp.sparse.csr_matrix, Matrix):
 
 
 class CSCMatrix(sp.sparse.csc_matrix, Matrix):
+    """Sparse matrix in CSC format, a ``scipy.sparse.csc_matrix``."""
+
     def __init__(self, *args, **kwargs):
         _check_sparse_ndim(args)
         super(sp.sparse.csc_matrix, self).__init__(*args, **kwargs)
