@@ -1,0 +1,64 @@
+import numpy as np
+import pytest
+
+from msca.linalg.matrix import asmatrix
+from msca.optim.solver import NTCGSolver
+
+np.random.seed(123)
+mat = asmatrix(np.diag(np.arange(1.0, 6.0)))
+vec = np.random.randn(5)
+sol = vec / np.arange(1.0, 6.0)
+
+
+def objective(x):
+    r = vec - mat.dot(x)
+    return 0.5 * (r**2).sum()
+
+
+def gradient(x):
+    r = vec - mat.dot(x)
+    return -mat.T.dot(r)
+
+
+def hessian(x):
+    return mat.T.dot(mat)
+
+
+@pytest.mark.parametrize("precon_builder", [None, "lbfgs"])
+def test_ntcgsolver(precon_builder):
+    solver = NTCGSolver(objective, gradient, hessian)
+    result = solver.minimize(
+        x0=np.zeros(5),
+        gtol=1e-10,
+        xtol=0.0,
+        precon_builder=precon_builder,
+        cg_options={"rtol": 1e-12},
+    )
+    assert result.success
+    assert np.allclose(result.x, sol)
+
+
+def test_ntcgsolver_cg_options_not_modified():
+    solver = NTCGSolver(objective, gradient, hessian)
+    cg_options = {"rtol": 1e-12}
+    solver.minimize(
+        x0=np.zeros(5), precon_builder="lbfgs", cg_options=cg_options
+    )
+    assert cg_options == {"rtol": 1e-12}
+
+
+def test_ntcgsolver_initial_point_is_solution():
+    solver = NTCGSolver(objective, gradient, hessian)
+    for maxiter in [0, 100]:
+        result = solver.minimize(x0=sol.copy(), maxiter=maxiter)
+        assert result.success
+        assert result.niter == 0
+        assert np.allclose(result.x, sol)
+
+
+def test_ntcgsolver_maxiter_zero_not_converged():
+    solver = NTCGSolver(objective, gradient, hessian)
+    result = solver.minimize(x0=np.zeros(5), maxiter=0)
+    assert not result.success
+    assert result.niter == 0
+    assert np.allclose(result.x, 0.0)

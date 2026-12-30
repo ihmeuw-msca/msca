@@ -2,7 +2,14 @@ import numpy as np
 import pytest
 from scipy.sparse import csc_matrix, csr_matrix
 
-from msca.linalg.matrix import Matrix, asmatrix, matrix_classes
+from msca.linalg.matrix import (
+    CSCMatrix,
+    CSRMatrix,
+    Matrix,
+    NumpyMatrix,
+    asmatrix,
+    matrix_classes,
+)
 
 
 @pytest.fixture
@@ -46,6 +53,30 @@ def test_solve(mat, x, matrix_class):
     assert np.allclose(x, mat.dot(result))
 
 
+@pytest.mark.parametrize("x", [np.array([1.0, 2.0])])
+@pytest.mark.parametrize("matrix_class", matrix_classes)
+def test_solve_cg(x, matrix_class):
+    # cg requires a symmetric positive definite matrix
+    mat = matrix_class(np.array([[2.0, 1.0], [1.0, 3.0]]))
+    result = mat.solve(x, method="cg")
+    assert isinstance(result, np.ndarray)
+    assert np.allclose(x, mat.dot(result))
+
+
+@pytest.mark.parametrize("matrix_class", matrix_classes)
+def test_solve_cg_not_converged(matrix_class):
+    mat = matrix_class(np.diag(np.arange(1.0, 11.0)))
+    with pytest.raises(RuntimeError, match="CG convergence not achieved"):
+        mat.solve(np.ones(10), method="cg", maxiter=1)
+
+
+@pytest.mark.parametrize("matrix_class", matrix_classes)
+def test_solve_unsupported_method(mat, matrix_class):
+    mat = matrix_class(mat)
+    with pytest.raises(ValueError, match="is not supported"):
+        mat.solve(np.ones(2), method="bogus")
+
+
 @pytest.mark.parametrize("matrix_class", matrix_classes)
 def test_to_numpy(mat, matrix_class):
     mat = matrix_class(mat)
@@ -53,8 +84,103 @@ def test_to_numpy(mat, matrix_class):
 
 
 @pytest.mark.parametrize(
-    "mat", [np.eye(2), csc_matrix(np.eye(2)), csr_matrix(np.eye(2))]
+    ("matrix_class", "transpose_class"),
+    [
+        (NumpyMatrix, NumpyMatrix),
+        (CSCMatrix, CSRMatrix),
+        (CSRMatrix, CSCMatrix),
+    ],
 )
-def test_asmatrix(mat):
-    mat = asmatrix(mat)
-    assert isinstance(mat, Matrix)
+def test_transpose(mat, matrix_class, transpose_class):
+    result = matrix_class(mat).T
+    assert type(result) is transpose_class
+    assert np.allclose(result.to_numpy(), mat.T)
+    assert type(result.T) is matrix_class
+    assert np.allclose(result.T.to_numpy(), mat)
+
+
+@pytest.mark.parametrize("matrix_class", matrix_classes)
+def test_repr(mat, matrix_class):
+    assert repr(matrix_class(mat)) == f"{matrix_class.__name__}(shape=(2, 2))"
+
+
+@pytest.mark.parametrize(
+    ("mat", "matrix_class"),
+    [
+        (np.eye(2), NumpyMatrix),
+        (csc_matrix(np.eye(2)), CSCMatrix),
+        (csr_matrix(np.eye(2)), CSRMatrix),
+    ],
+)
+def test_asmatrix(mat, matrix_class):
+    result = asmatrix(mat)
+    assert type(result) is matrix_class
+    assert np.allclose(result.to_numpy(), np.eye(2))
+
+
+@pytest.mark.parametrize("matrix_class", matrix_classes)
+def test_asmatrix_matrix(mat, matrix_class):
+    """A matrix is returned as it is."""
+    mat = matrix_class(mat)
+    assert asmatrix(mat) is mat
+
+
+@pytest.mark.parametrize("data", [[[1.0, 0.0], [0.0, 1.0]], 1.0, "matrix"])
+def test_asmatrix_unsupported_type(data):
+    with pytest.raises(TypeError, match="Cannot convert"):
+        asmatrix(data)
+
+
+@pytest.mark.parametrize("data", [np.ones(2), np.ones((2, 2, 2)), 1.0])
+def test_numpy_matrix_not_two_dimensional(data):
+    with pytest.raises(ValueError, match="two dimensional"):
+        NumpyMatrix(data)
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        lambda mat: mat @ np.ones(2),
+        lambda mat: np.ones(2) @ mat,
+        lambda mat: mat.T @ np.ones(2),
+        lambda mat: mat.sum(axis=0),
+        lambda mat: mat.mean(axis=1),
+        lambda mat: mat[0],
+        lambda mat: mat[:, 0],
+        lambda mat: mat[None],
+    ],
+)
+def test_numpy_matrix_non_matrix_result(mat, operation):
+    """Results that are not two dimensional are plain numpy arrays."""
+    result = operation(NumpyMatrix(mat))
+    assert type(result) is np.ndarray
+    assert result.ndim != 2
+    assert np.allclose(result, operation(mat))
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [lambda mat: mat.sum(), lambda mat: mat[0, 0]],
+)
+def test_numpy_matrix_scalar_result(mat, operation):
+    result = operation(NumpyMatrix(mat))
+    assert isinstance(result, np.floating)
+    assert result == operation(mat)
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        lambda mat: mat @ np.ones((2, 2)),
+        lambda mat: mat * 2.0,
+        lambda mat: mat + mat,
+        lambda mat: mat.T,
+        lambda mat: mat[:1],
+        lambda mat: mat.sum(axis=0, keepdims=True),
+    ],
+)
+def test_numpy_matrix_matrix_result(mat, operation):
+    """Results that are two dimensional stay as matrices."""
+    result = operation(NumpyMatrix(mat))
+    assert isinstance(result, NumpyMatrix)
+    assert np.allclose(result.to_numpy(), operation(mat))

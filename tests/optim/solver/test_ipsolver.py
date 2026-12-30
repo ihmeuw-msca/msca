@@ -31,3 +31,21 @@ def test_ipsolver():
     )
     assert result.success
     assert np.allclose(result.x, np.minimum(0, vec))
+
+
+def test_ipsolver_initial_point_is_solution():
+    # with slack and dual variables initialized at one and m_init = 1, the
+    # KKT residual is zero at x0 = vec - 1 when cvec = vec
+    solver = IPSolver(objective, gradient, hessian, cmat, vec)
+    for max_iter in [0, 100]:
+        result = solver.minimize(x0=vec - 1.0, mtol=1.0, max_iter=max_iter)
+        assert result.success
+        assert result.niter == 0
+        assert np.allclose(result.x, vec - 1.0)
+
+
+def test_ipsolver_max_iter_zero_not_converged():
+    solver = IPSolver(objective, gradient, hessian, cmat, cvec)
+    result = solver.minimize(x0=np.zeros(5), max_iter=0)
+    assert not result.success
+    assert result.niter == 0

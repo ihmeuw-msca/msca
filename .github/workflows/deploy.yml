@@ -87,7 +87,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: python -m pip install .[docs] --upgrade pip
+        # editable, so each tag checked out by docs/build.py is documented
+        # from its own source
+        run: python -m pip install -e .[docs] --upgrade pip
       - name: Generate API docs & Build sphinx documentation
         run: |
           git fetch --tags

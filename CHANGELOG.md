@@ -1,0 +1,64 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.5.2] - 2026-12-29
+
+### Fixed
+
+- `build_integration_weights` returned zero weights when `grid_points` was an
+  integer array; inputs are now converted to float (#38).
+- `build_integration_weights` silently wrapped around or raised a bare
+  `IndexError` for intervals outside the grid; inputs are now validated and
+  a `ValueError` names the offending rows (#38).
+- `NumpyMatrix.solve(method="cg")` raised `AttributeError`; it now uses
+  `scipy.sparse.linalg.cg` (#39).
+- `solve(method="cg")` on all matrix classes now raises `RuntimeError` for
+  any non-zero `info` from CG, not only positive values (#39).
+- `NTCGSolver.minimize` no longer modifies the `cg_options` dict passed by
+  the caller (#40).
+- `NTSolver`, `NTCGSolver` and `IPSolver` reported `success=False` with
+  `max_iter=0` (`maxiter=0`) even when the starting point already satisfied
+  the tolerance (#40).
+
+### Changed
+
+- `build_integration_weights` raises `ValueError` for inputs with
+  incompatible shapes, non-finite values, `grid_points` that are not
+  strictly increasing, intervals with `lb > ub` and intervals that extend
+  beyond the grid. An interval with `lb == ub` is valid and contributes no
+  entries (#38).
+- `NumpyMatrix` and `asmatrix` raise `ValueError` for numpy arrays that are
+  not two dimensional. Results of operations on a `NumpyMatrix` that are not
+  two dimensional (`m @ v`, `m[0]`, `m.sum(axis=0)`) are plain numpy arrays
+  or scalars instead of `NumpyMatrix` (#39).
+- The solvers check convergence before the first iteration, so a solve that
+  starts within `gtol` returns immediately with `niter=0` instead of taking
+  one step (#40).
+- CI runs on pull requests and on pushes to `main` and release branches.
+
+## [0.5.1] - 2026-10-06
+
+### Added
+
+- Wheels for macOS (arm64 and x86_64) and Windows, in addition to Linux
+  (#28).
+
+### Fixed
+
+- The Cython module in `msca.integrate` uses an explicit 64-bit integer type
+  so that it works on Windows (#35).
+
+## [0.5.0] - 2026-08-25
+
+### Added
+
+- `msca.modeling.effective_sample_size` for the effective sample size of
+  cause-specific death rates (#27).
+
+[0.5.2]: https://github.com/ihmeuw-msca/msca/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/ihmeuw-msca/msca/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/ihmeuw-msca/msca/compare/v0.4.2...v0.5.0
