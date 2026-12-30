@@ -9,6 +9,7 @@ def build_doc(version: str) -> None:
     run(f"git checkout v{version}")
     run("git checkout main -- conf.py")
     run("git checkout main -- meta.toml")
+    run("git checkout main -- _templates")
 
     run("make html")
     run(f"mv _build/html pages/{version}")

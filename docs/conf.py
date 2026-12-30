@@ -87,3 +87,9 @@ html_theme_options = {
         "color-background-secondary": "#202020",
     },
 }
+
+# versions listed in the sidebar (see _templates/sidebar/variant-selector.html)
+with open("meta.toml", "rb") as f:
+    versions = tomllib.load(f)["versions"]
+versions.sort(reverse=True, key=lambda v: tuple(map(int, v.split("."))))
+html_context = {"versions": versions, "current_version": version}
