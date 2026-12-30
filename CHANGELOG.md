@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `NTCGSolver.minimize` accepts a line search function and a preconditioner
+  builder object, in addition to their names.
+- `msca.optim.line_search.backtrack`, the step-shrinking loop under
+  `armijo_line_search` and the solvers.
+
 ### Changed
 
 - Type annotations describe the interfaces more clearly: the solver
   callables and the `hess` field of the results, and the `Matrix` methods
   (`dot` and `T` are now part of the abstract class, and `solve` declares
   `method`).
+- The three solvers share a base class, `msca.optim.solver.Solver`, for the
+  problem functions and the progress output, and one step-size search,
+  `backtrack`, instead of each having its own copy. Results are unchanged.
 
 ## [0.6.1] - 2026-12-30
 

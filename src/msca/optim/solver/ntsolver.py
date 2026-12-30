@@ -1,10 +1,11 @@
-from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
 
 from msca.linalg.matrix import Matrix
+from msca.optim.line_search import armijo_line_search
+from msca.optim.solver.base import Solver
 
 
 @dataclass
@@ -36,7 +37,7 @@ class NTResult:
     niter: int
 
 
-class NTSolver:
+class NTSolver(Solver):
     """Newton's solver.
 
     Parameters
@@ -49,16 +50,6 @@ class NTSolver:
         Optimization hessian function
 
     """
-
-    def __init__(
-        self,
-        fun: Callable[[NDArray], float],
-        grad: Callable[[NDArray], NDArray],
-        hess: Callable[[NDArray], Matrix],
-    ) -> None:
-        self.fun = fun
-        self.grad = grad
-        self.hess = hess
 
     def _update_params(
         self,
@@ -94,21 +85,8 @@ class NTSolver:
             The step size in the given direction and the updated parameters.
 
         """
-        a = a_init
-        x_next = x + a * dx
-        g_next = self.grad(x_next)
-        gnorm_curr = np.max(np.abs(self.grad(x)))
-        gnorm_next = np.max(np.abs(g_next))
-
-        while gnorm_next > (1 - a_const * a) * gnorm_curr:
-            if a * a_scale < a_lb:
-                break
-            a *= a_scale
-            x_next = x + a * dx
-            g_next = self.grad(x_next)
-            gnorm_next = np.max(np.abs(g_next))
-
-        return a, x_next
+        a = armijo_line_search(self.grad, x, dx, a_init, a_const, a_scale, a_lb)
+        return a, x + a * dx
 
     def minimize(
         self,
@@ -172,11 +150,8 @@ class NTSolver:
         success = gnorm <= gtol
 
         if verbose:
-            fun = self.fun(x)
-            print(f"{type(self).__name__}:")
-            print(
-                f"{niter=:3d}, {fun=:.2e}, {gnorm=:.2e}, {xdiff=:.2e}, {step=:.2e}"
-            )
+            self._print_header()
+            self._print_progress(niter, self.fun(x), gnorm, xdiff, step)
 
         while (not success) and (niter < max_iter):
             niter += 1
@@ -195,10 +170,7 @@ class NTSolver:
             xdiff = step * np.max(np.abs(dx))
 
             if verbose:
-                fun = self.fun(x)
-                print(
-                    f"{niter=:3d}, {fun=:.2e}, {gnorm=:.2e}, {xdiff=:.2e}, {step=:.2e}"
-                )
+                self._print_progress(niter, self.fun(x), gnorm, xdiff, step)
             success = gnorm <= gtol or xdiff <= xtol
 
         result = NTResult(

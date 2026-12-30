@@ -7,6 +7,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from msca.linalg.matrix import Matrix, asmatrix
+from msca.optim.line_search import backtrack
+from msca.optim.solver.base import Solver
 
 
 @dataclass
@@ -41,7 +43,7 @@ class IPResult:
     maxcv: float
 
 
-class IPSolver:
+class IPSolver(Solver):
     """Interior point solver.
 
     Parameters
@@ -73,9 +75,7 @@ class IPSolver:
         cmat: Matrix,
         cvec: NDArray,
     ) -> None:
-        self.fun = fun
-        self.grad = grad
-        self.hess = hess
+        super().__init__(fun, grad, hess)
         self.cmat = cmat
         self.cvec = cvec
 
@@ -147,25 +147,22 @@ class IPSolver:
                 continue
             a = 0.99 * np.minimum(a, np.min(-p[i][indices] / dp[i][indices]))
 
-        f_curr = self.get_kkt(p, m)
-        p_next = [v.copy() for v in p]
-        for i in range(len(p)):
-            p_next[i] += a * dp[i]
-        f_next = self.get_kkt(p_next, m)
-        gnorm_curr = np.max(np.abs(np.hstack(f_curr)))
-        gnorm_next = np.max(np.abs(np.hstack(f_next)))
+        def step_to(a: float) -> list[NDArray]:
+            return [v + a * dv for v, dv in zip(p, dp)]
 
-        while gnorm_next > (1 - a_const * a) * gnorm_curr:
-            if a * a_scale < a_lb:
-                break
-            a *= a_scale
-            p_next = [v.copy() for v in p]
-            for i in range(len(p)):
-                p_next[i] += a * dp[i]
-            f_next = self.get_kkt(p_next, m)
-            gnorm_next = np.max(np.abs(np.hstack(f_next)))
+        def kkt_norm(q: list[NDArray]) -> float:
+            return np.max(np.abs(np.hstack(self.get_kkt(q, m))))
 
-        return a, p_next
+        gnorm_curr = kkt_norm(p)
+        a = backtrack(
+            lambda a: kkt_norm(step_to(a)),
+            lambda: gnorm_curr,
+            a,
+            a_const,
+            a_scale,
+            a_lb,
+        )
+        return a, step_to(a)
 
     def minimize(
         self,
@@ -246,10 +243,9 @@ class IPSolver:
         success = gnorm <= gtol and m <= mtol
 
         if verbose:
-            fun = self.fun(p[0])
-            print(f"{type(self).__name__}:")
-            print(
-                f"{niter=:3d}, {fun=:.2e}, {gnorm=:.2e}, {xdiff=:.2e}, {step=:.2e}, {m=:.2e}"
+            self._print_header()
+            self._print_progress(
+                niter, self.fun(p[0]), gnorm, xdiff, step, f"{m=:.2e}"
             )
 
         while (not success) and (niter < max_iter):
@@ -286,9 +282,8 @@ class IPSolver:
             xdiff = step * np.max(np.abs(dp[0]))
 
             if verbose:
-                fun = self.fun(p[0])
-                print(
-                    f"{niter=:3d}, {fun=:.2e}, {gnorm=:.2e}, {xdiff=:.2e}, {step=:.2e}, {m=:.2e}"
+                self._print_progress(
+                    niter, self.fun(p[0]), gnorm, xdiff, step, f"{m=:.2e}"
                 )
             success = (gnorm <= gtol or xdiff <= xtol) and (m <= mtol)
 
