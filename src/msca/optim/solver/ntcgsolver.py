@@ -126,7 +126,7 @@ class NTCGSolver:
             precon_builder = precon_builder_map[precon_builder](
                 **(precon_builder_options or {})
             )
-        cg_options = cg_options or {}
+        cg_options = dict(cg_options or {})
 
         def get_cg_maxiter(niter: int) -> int | None:
             if cg_maxiter_init is None and cg_maxiter is None:
@@ -143,7 +143,7 @@ class NTCGSolver:
         xdiff = 1.0
         step = 1.0
         niter = 0
-        success = False
+        success = gnorm <= gtol
         failure = False
 
         x_pair = deque([x], maxlen=2)

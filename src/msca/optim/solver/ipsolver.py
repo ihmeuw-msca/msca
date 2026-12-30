@@ -237,7 +237,7 @@ class IPSolver:
         xdiff = 1.0
         step = 1.0
         niter = 0
-        success = False
+        success = gnorm <= gtol and m <= mtol
 
         if verbose:
             fun = self.fun(p[0])

@@ -163,7 +163,7 @@ class NTSolver:
         xdiff = 1.0
         step = 1.0
         niter = 0
-        success = False
+        success = gnorm <= gtol
 
         if verbose:
             fun = self.fun(x)
