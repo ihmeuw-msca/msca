@@ -64,12 +64,14 @@ def test_ipsolver_inactive_constraints() -> None:
     assert result.maxcv == 0.0
 
 
-# The solution satisfies the constraints, and it is the same for sparse
-# hessian and constraint matrices.
-@pytest.mark.parametrize("as_type", [np.asarray, csc_matrix, csr_matrix])
-def test_ipsolver_constraints(as_type) -> None:
-    eye = asmatrix(as_type(np.eye(5)))
-    solver = IPSolver(objective, gradient, lambda x: eye, eye, cvec)
+# The solution satisfies the constraints, and it is the same for every
+# combination of dense and sparse hessian and constraint matrices.
+@pytest.mark.parametrize("hess_type", [np.asarray, csc_matrix, csr_matrix])
+@pytest.mark.parametrize("cmat_type", [np.asarray, csc_matrix, csr_matrix])
+def test_ipsolver_constraints(hess_type, cmat_type) -> None:
+    hess_mat = asmatrix(hess_type(np.eye(5)))
+    cons_mat = asmatrix(cmat_type(np.eye(5)))
+    solver = IPSolver(objective, gradient, lambda x: hess_mat, cons_mat, cvec)
     result = solver.minimize(
         x0=np.zeros(5), gtol=1e-10, xtol=0.0, mtol=1e-10, m_freq=1
     )
