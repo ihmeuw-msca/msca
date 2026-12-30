@@ -19,9 +19,9 @@ class LBFGSPreconBuilder:
 
     def __init__(self, rank: int = 5) -> None:
         self.rank = rank
-        self._s = deque(maxlen=self.rank)
-        self._y = deque(maxlen=self.rank)
-        self._r = deque(maxlen=self.rank)
+        self._s: deque[NDArray] = deque(maxlen=self.rank)
+        self._y: deque[NDArray] = deque(maxlen=self.rank)
+        self._r: deque[float] = deque(maxlen=self.rank)
 
     def __call__(
         self, x_pair: deque[NDArray], g_pair: deque[NDArray]
@@ -46,7 +46,7 @@ class LBFGSPreconBuilder:
 
         """
         if len(x_pair) != 2 or len(g_pair) != 2:
-            return
+            return None
         self._s.append(x_pair[1] - x_pair[0])
         self._y.append(g_pair[1] - g_pair[0])
         self._r.append(1 / np.dot(self._s[-1], self._y[-1]))

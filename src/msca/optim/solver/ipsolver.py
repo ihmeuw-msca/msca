@@ -36,7 +36,7 @@ class IPResult:
     success: bool
     fun: float
     grad: NDArray
-    hess: NDArray
+    hess: Matrix
     niter: int
     maxcv: float
 
@@ -67,12 +67,12 @@ class IPSolver:
 
     def __init__(
         self,
-        fun: Callable,
-        grad: Callable,
-        hess: Callable,
+        fun: Callable[[NDArray], float],
+        grad: Callable[[NDArray], NDArray],
+        hess: Callable[[NDArray], Matrix],
         cmat: Matrix,
         cvec: NDArray,
-    ):
+    ) -> None:
         self.fun = fun
         self.grad = grad
         self.hess = hess

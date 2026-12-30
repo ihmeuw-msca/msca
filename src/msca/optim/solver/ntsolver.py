@@ -4,6 +4,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from msca.linalg.matrix import Matrix
+
 
 @dataclass
 class NTResult:
@@ -30,7 +32,7 @@ class NTResult:
     success: bool
     fun: float
     grad: NDArray
-    hess: NDArray
+    hess: Matrix
     niter: int
 
 
@@ -48,7 +50,12 @@ class NTSolver:
 
     """
 
-    def __init__(self, fun: Callable, grad: Callable, hess: Callable):
+    def __init__(
+        self,
+        fun: Callable[[NDArray], float],
+        grad: Callable[[NDArray], NDArray],
+        hess: Callable[[NDArray], Matrix],
+    ) -> None:
         self.fun = fun
         self.grad = grad
         self.hess = hess
