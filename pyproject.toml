@@ -31,7 +31,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest", "pytest-cov"]
-docs = ["sphinx", "sphinx-autodoc-typehints", "furo"]
+docs = ["sphinx", "sphinx-autodoc-typehints", "furo", "catppuccin[pygments]"]
 
 [project.urls]
 github = "https://github.com/ihmeuw-msca/msca"

@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The documentation site uses the Catppuccin color scheme (Latte in light
+  mode, Macchiato in dark mode), for all versions.
 - Minimum versions of the dependencies are declared: numpy 2.0, scipy 1.14,
   pandas 2.2.2, pydantic 2.6 and scikit-learn 1.5. They are tested in CI.
 
